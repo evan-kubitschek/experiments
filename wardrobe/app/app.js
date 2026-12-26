@@ -83,15 +83,15 @@ function pic(i, flag = '') {
 const collage = ids => { const l = live(ids).slice(0, 4); return `<span class="set ${['one', 'one', '', 'three', ''][l.length]}">${l.map(id => pic(item(id))).join('') || '<span class="pic"></span>'}</span>`; };
 function tile(i, { act = 'open', on = null, sub, flag } = {}) {
   const w = wears(i);
-  return `<button class="item" data-act="${act}" data-id="${esc(i.id)}"${on == null ? '' : ` aria-pressed="${on}"`}>${pic(i, flag)}<b>${esc(i.name || 'Unnamed')}</b><small>${esc(sub ?? (i.status === 'owned' ? (w ? `Worn ${w}×` : 'Not worn yet') : STATUS[i.status] || 'Needs a check'))}</small></button>`;
+  return `<button class="item" data-act="${act}" data-id="${esc(i.id)}"${on == null ? '' : ` aria-pressed="${on}"`}>${pic(i, flag)}${i.brand ? `<b>${esc(i.brand)}</b>` : ''}<span class="name">${esc(i.name || 'Unnamed')}</span><small>${esc(sub ?? (i.status === 'owned' ? (w ? `Worn ${w}×` : 'Not worn yet') : STATUS[i.status] || 'Needs a check'))}</small></button>`;
 }
 
 // ---------- views ----------
 const RAIL = (() => {
-  const g = [['tee', 60, '#2456c9'], ['coat', 158, '#1d1d1f'], ['dress', 262, '#d8432f'], ['trousers', 362, '#3d5a80'], ['tee', 458, '#ffd02e']];
-  return `<svg viewBox="0 0 560 330" role="img" aria-label="Clothes hanging on a rail"><path d="M18 34h524M36 34v290M524 34v290M14 324h48M498 324h48" stroke="#141414" stroke-width="7" stroke-linecap="round" fill="none"/>${g.map(([s, x, c], n) => `<g transform="translate(${x - 14} 56) rotate(${[-2, 1, -1, 2, 1][n]} 50 0)"><path d="M50 26V8c0-8-10-8-10-1M50 24 22 42h56Z" transform="translate(0 -16)" fill="none" stroke="#141414" stroke-width="3.5" stroke-linejoin="round"/><g transform="translate(-6 8) scale(1.12 1.5)"><path d="${SHAPES[s]}" fill="${c}"/><path d="M50 20 72 16l7 76H58Z" fill="#000" opacity="${s === 'trousers' || s === 'coat' ? 0 : .12}" clip-path="url(#c${n})"/></g></g><clipPath id="c${n}"><path d="${SHAPES[s]}"/></clipPath>`).join('')}<g fill="#7a4a2b"><path transform="translate(120 262) scale(.72)" d="${SHAPES.shoe}"/><path transform="translate(196 262) scale(.72)" d="${SHAPES.shoe}"/></g><path transform="translate(384 252) scale(.78)" fill="#2f6f4f" d="${SHAPES.bag}"/></svg>`;
+  const g = [['tee', 60, '#fff'], ['coat', 158, '#1c1c1e'], ['coat', 262, '#b99566'], ['trousers', 362, '#2b3547'], ['tee', 458, '#8c8f93']];
+  return `<svg viewBox="0 0 560 330" role="img" aria-label="Clothes hanging on a rail"><path d="M18 34h524M36 34v290M524 34v290M14 324h48M498 324h48" stroke="#141414" stroke-width="4" stroke-linecap="round" fill="none"/>${g.map(([s, x, c], n) => `<g transform="translate(${x - 14} 56) rotate(${[-2, 1, -1, 2, 1][n]} 50 0)"><path d="M50 26V8c0-8-10-8-10-1M50 24 22 42h56Z" transform="translate(0 -16)" fill="none" stroke="#141414" stroke-width="3.5" stroke-linejoin="round"/><g transform="translate(-6 8) scale(1.12 1.5)"><path d="${SHAPES[s]}" fill="${c}"/><path d="M50 20 72 16l7 76H58Z" fill="#000" opacity="${s === 'trousers' || s === 'coat' ? 0 : .12}" clip-path="url(#c${n})"/></g></g><clipPath id="c${n}"><path d="${SHAPES[s]}"/></clipPath>`).join('')}<g fill="#5b3a26"><path transform="translate(120 262) scale(.72)" d="${SHAPES.shoe}"/><path transform="translate(196 262) scale(.72)" d="${SHAPES.shoe}"/></g><path transform="translate(384 252) scale(.78)" fill="#1c1c1e" d="${SHAPES.bag}"/></svg>`;
 })();
-const emptyCloset = () => `<section class="empty"><div><h2>Your rail is waiting</h2><p class="quiet">Add a few photos at once. Each piece is cut out onto the same background, and Claude fills in the details for you to check.</p><button class="ink" data-act="add">Add photos</button><button class="text" data-act="blank" style="color:#1f4fd1">Add one without a photo</button></div>${RAIL}</section>
+const emptyCloset = () => `<section class="empty"><div><h2>Start your wardrobe</h2><p class="quiet">Add a few photos at once. Each piece is cut out onto the same background, and Claude fills in the details for you to check.</p><button class="ink" data-act="add">Add photos</button><button class="text" data-act="blank">Add one without a photo</button></div>${RAIL}</section>
 <p class="quiet">For the cleanest cutouts, lay the item flat or hang it against a wall of a different color, in daylight, with the whole piece in shot.</p>`;
 
 function filtered() {
@@ -101,8 +101,8 @@ function filtered() {
   const by = { new: (a, b) => (b.created || 0) - (a.created || 0), name: (a, b) => (a.name || '').localeCompare(b.name || ''), most: (a, b) => wears(b) - wears(a), idle: (a, b) => idle(b) - idle(a), cpw: (a, b) => (cpw(b) ?? -1) - (cpw(a) ?? -1) };
   return l.sort(by[ui.sort]);
 }
-const gridHtml = () => { const l = filtered(), groups = ui.cat ? [[ui.cat, l]] : [...CATS, ''].map(c => [c, l.filter(i => (i.category || '') === c)]).filter(g => g[1].length);
-  return l.length ? groups.map(([c, x]) => `<section><h2>${c || 'Other'}</h2><div class="grid">${x.map(i => tile(i, { flag: i.studio === 'ready' ? 'New photo' : '' })).join('')}</div></section>`).join('') : `<p class="quiet">${byStatus(ui.show).length ? 'Nothing matches those filters.' : `Nothing in “${STATUS[ui.show]}” yet.`}</p>`; };
+const gridHtml = () => { const l = filtered();
+  return `<h2>${ui.cat || STATUS[ui.show]}<span class="count">${l.length}</span></h2>` + (l.length ? `<div class="grid">${l.map(i => tile(i, { flag: i.studio === 'ready' ? 'New photo' : '' })).join('')}</div>` : `<p class="quiet">${byStatus(ui.show).length ? 'Nothing matches those filters.' : `Nothing in “${STATUS[ui.show]}” yet.`}</p>`); };
 
 const slotItems = k => byStatus('owned').filter(i => SLOTS[k][1].includes(i.category));
 const lookIds = l => uniq(live(Object.values(l?.slots || {}))).filter(id => item(id).status === 'owned');
@@ -130,14 +130,15 @@ const views = {
     const shown = byStatus(ui.show), cats = CATS.filter(c => shown.some(i => i.category === c));
     const queued = all().filter(i => i.studio === 'requested' && i.status !== 'draft').length;
     return `${drafts.length ? `<section class="band"><div class="row top"><h3>${plural(drafts.length, 'new item')} to check</h3><button class="ink" data-act="open" data-id="${esc(drafts[0].id)}">Check details</button></div><div class="strip">${drafts.map(i => tile(i, { sub: i.category || 'Needs details' })).join('')}</div></section>` : ''}
-    <div class="tools"><input id="q" type="search" placeholder="Search name, brand, color" aria-label="Search" value="${esc(ui.q)}">
-      <select id="f-color" aria-label="Color">${opts(COLORS.filter(c => shown.some(i => i.color === c)), ui.color, 'Any color')}</select>
-      <select id="f-season" aria-label="Season">${opts(SEASONS, ui.season, 'Any season')}</select>
+    <div class="shop"><div class="cats" role="group" aria-label="Category">${['', ...cats].map(c => `<button data-act="cat" data-v="${c}" aria-pressed="${ui.cat === c}">${c || 'All'} <span>${c ? shown.filter(i => i.category === c).length : shown.length}</span></button>`).join('')}</div>
+    <div><div class="tools"><input id="q" type="search" placeholder="Search" aria-label="Search your clothes" value="${esc(ui.q)}">
+      <select id="f-color" aria-label="Color">${opts(COLORS.filter(c => shown.some(i => i.color === c)), ui.color, 'Color')}</select>
+      <select id="f-season" aria-label="Season">${opts(SEASONS, ui.season, 'Season')}</select>
+      <select id="f-show" aria-label="Which items">${opts(Object.entries(STATUS), ui.show)}</select>
       <select id="f-sort" aria-label="Sort">${opts([['new', 'Newest'], ['name', 'Name'], ['most', 'Most worn'], ['idle', 'Longest unworn'], ['cpw', 'Cost per wear']], ui.sort)}</select></div>
-    <div class="chips" role="group" aria-label="Category">${['', ...cats].map(c => `<button data-act="cat" data-v="${c}" aria-pressed="${ui.cat === c}">${c || 'All'} ${c ? shown.filter(i => i.category === c).length : shown.length}</button>`).join('')}</div>
-    <div class="groups" id="grid">${gridHtml()}</div>
+    <div class="groups" id="grid">${gridHtml()}</div></div></div>
     ${queued ? `<div class="row"><p class="quiet">${plural(queued, 'studio photo')} waiting. In Claude Code, ask Claude to “run the studio queue”.</p><button class="text" data-act="copyask">Copy that request</button></div>` : ''}
-    <div class="row"><span class="quiet">Show</span><div class="chips">${Object.entries(STATUS).map(([k, t]) => `<button data-act="show" data-v="${k}" aria-pressed="${ui.show === k}">${t}</button>`).join('')}</div><button class="text" data-act="blank">Add without a photo</button></div>`;
+    <div class="row"><button class="text" data-act="blank">Add an item without a photo</button></div>`;
   },
 
   wear() {
@@ -193,9 +194,9 @@ const views = {
 
 function render() {
   if (loaded.size < KINDS) return;
-  const f = document.activeElement, id = main.contains(f) && f.id, sel = id && f.type !== 'date' && f.selectionStart, typed = id && f.value, chips = main.querySelector('.chips')?.scrollLeft;
+  const f = document.activeElement, id = main.contains(f) && f.id, sel = id && f.type !== 'date' && f.selectionStart, typed = id && f.value, chips = main.querySelector('.cats')?.scrollLeft;
   main.innerHTML = views[ui.view]();
-  if (chips && main.querySelector('.chips')) main.querySelector('.chips').scrollLeft = chips;
+  if (chips && main.querySelector('.cats')) main.querySelector('.cats').scrollLeft = chips;
   if (id) { const e = document.getElementById(id); if (e) { if (typed != null && e.tagName === 'INPUT') e.value = typed; e.focus({ preventScroll: true }); if (sel != null && e.setSelectionRange) try { e.setSelectionRange(sel, sel); } catch {} } }
 }
 function route() {
@@ -433,7 +434,7 @@ const acts = {
   blank: b => openItem(null, { status: b.dataset.v || 'owned' }),
   open(b) { const i = item(b.dataset.id); openItem(i.id); if (i.studio === 'ready') patch('items', i.id, { studio: 'done' }).catch(() => {}); }, touch: () => touchUp(form.id),
   close: b => closeDlg(b.closest('dialog')),
-  cat(b) { ui.cat = b.dataset.v; render(); }, show(b) { ui.show = b.dataset.v; ui.cat = ''; render(); },
+  cat(b) { ui.cat = b.dataset.v; render(); },
   async togglewear(b) { const d = ui.wearDay || iso(), l = D.wears[d]?.items || [], id = b.dataset.id; await setWorn(d, l.includes(id) ? l.filter(x => x !== id) : [...l, id], render()); },
   wday(b) { const d = shift(ui.wearDay || iso(), +b.dataset.v); ui.wearDay = d >= iso() ? null : d; render(); },
   wore: b => wore(b.dataset.ids.split(',').filter(Boolean), b.dataset.today ? iso() : ui.wearDay || iso()),
@@ -478,6 +479,7 @@ document.addEventListener('change', e => {
   const t = e.target, set = { 'f-color': 'color', 'f-season': 'season', 'f-sort': 'sort' }[t.id];
   if (set) { ui[set] = t.value; $('#grid').innerHTML = gridHtml(); }
   if (t.dataset.slot && ui.look) { const l = ui.look, k = t.dataset.slot; if (t.value && Object.entries(l.slots).some(([o, id]) => o !== k && id === t.value)) { toast('That piece is already in this outfit.'); return render(); } l.slots[k] = t.value; l.held = t.value ? uniq([...l.held, k]) : l.held.filter(x => x !== k); l.changed = true; l.saved = false; render(); }
+  if (t.id === 'f-show') { ui.show = t.value; ui.cat = ui.color = ''; render(); }
   if (t.id === 'stale') { ui.stale = +t.value; render(); }
   if (t.id === 'wear-day' && t.value) { ui.wearDay = t.value >= iso() ? null : t.value; render(); }
   if (t.dataset.pack) { P.packed = t.checked ? [...P.packed, t.dataset.pack] : P.packed.filter(x => x !== t.dataset.pack); drawPick(); document.getElementById(t.id)?.focus(); }
