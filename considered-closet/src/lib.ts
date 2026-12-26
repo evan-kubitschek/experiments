@@ -31,7 +31,7 @@ export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 export const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 export const price = (v: string) => { const n = Number(v); return v.trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100) / 100; };
 export const art = (id: string) => `closet/${id}.webp`;
-export const src = (img: string) => (img.startsWith('data:image/') ? img : import.meta.env.BASE_URL + img);
+export const src = (img: string) => (img.startsWith('data:image/') || /^\/_blob\/[\w-]+$/.test(img) ? img : import.meta.env.BASE_URL + img);
 export const webLink = (v?: string) => { try { const u = new URL(v ?? ''); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
 /** Pieces you add have no color field, so read one from the name when it is there ("Grey merino turtleneck"). */
 export const toneFrom = (name: string): Tone | undefined => { const w = name.toLowerCase().replace(/\bgray\b/g, 'grey').split(/[^a-z]+/); return TONES.find(t => w.includes(t)); };
@@ -64,7 +64,7 @@ export async function readPhoto(file: File): Promise<string> {
   try {
     const im = new Image(); im.src = url; await im.decode();
     const c = document.createElement('canvas'); c.width = 600; c.height = 800;
-    const g = c.getContext('2d')!; g.fillStyle = '#faf5eb'; g.fillRect(0, 0, 600, 800);
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 800);
     const k = Math.min(600 * .84 / im.naturalWidth, 800 * .84 / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
     g.imageSmoothingQuality = 'high'; g.drawImage(im, (600 - w) / 2, (800 - h) / 2, w, h);
     return c.toDataURL('image/jpeg', .8);

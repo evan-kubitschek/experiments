@@ -19,6 +19,8 @@ header h1{font-size:clamp(30px,9vw,56px);border-block:1px solid var(--ink);paddi
 .stats b{font-size:44px;line-height:1}.stats strong{font-size:22px}.stats small{font-size:15px;color:rgba(241,237,226,.7)}
 .loved{grid-column:1/-1;border-top:1px solid rgba(241,237,226,.25);padding-top:24px}
 .warn{margin-top:20px;color:var(--danger)}
+.preview,.preview img{mix-blend-mode:multiply}
+.synced{margin-top:64px;font-size:14px;color:var(--ink-soft)}
 .tabs{display:flex;gap:32px;border-bottom:1px solid var(--line);margin:44px 0 32px}
 .tabs button{background:none;border:0;border-bottom:1px solid transparent;margin-bottom:-1px;padding:8px 0 12px;min-height:48px;font-size:22px;color:var(--ink-soft);cursor:pointer;transition:color .2s,border-color .2s}
 .tabs button:hover{color:var(--ink)}.tabs [aria-selected=true]{color:var(--ink);border-color:var(--ink)}
@@ -42,7 +44,7 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 /* pictures and grids */
 .art{display:block;position:relative;width:100%;background:none;border:0;padding:0;aspect-ratio:3/4}
 /* the sample paintings carry their own paper; added photos blend into the page */
-.art img[src^="data:"]{mix-blend-mode:multiply}
+.art img[src^="data:"],.art img[src^="/_blob/"]{mix-blend-mode:multiply}
 .art img{display:block;width:100%;height:100%;object-fit:contain;opacity:var(--o,1);filter:saturate(var(--s,1));transition:opacity 1.2s,filter 1.2s}
 .lift{cursor:pointer;transition:transform .6s cubic-bezier(.2,.7,.2,1)}.lift:hover{transform:translateY(-4px)}
 .rest{position:absolute;left:0;bottom:0}
