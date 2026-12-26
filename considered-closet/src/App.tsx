@@ -42,7 +42,7 @@ export function App() {
     e.preventDefault(); const t = TABS[n % 3]; setTab(t); tabs.current[t]?.focus();
   };
   return <>
-    <div className="wash" aria-hidden="true"><svg width="0" height="0"><filter id="bleed" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="5" seed="8" /><feDisplacementMap in="SourceGraphic" scale="150" xChannelSelector="R" yChannelSelector="G" /></filter></svg><i><i /></i></div>
+    <div className="wash" aria-hidden="true"><i /></div>
     <div className="page">
       <header><h1>Considered Closet</h1></header>
       <main>

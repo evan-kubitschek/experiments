@@ -14,4 +14,4 @@ Everything is saved in this browser's localStorage, so it doesn't sync between d
 - `src/lib.ts`: dates, cost per wear, fading, saving, photo handling
 - `src/stylist.ts`: suggestions, learning, style summary, gaps
 - `src/sample.ts`: the sample closet, and repair of saved data
-- `tools/paint.py`: paints the sample watercolors into `public/closet/` (needs numpy, scipy and pillow). Any 3:4 WebP with the same file name can replace one.
+- `public/closet/`: the sample watercolors, from the original Quiet Closet. Any 3:4 WebP with the same file name can replace one.
