@@ -28,6 +28,7 @@ def paint(photo, prompt, model):
                       headers={'Authorization': 'Bearer ' + os.environ.get('OPENAI_API_KEY', 'placeholder')},
                       data={'model': model, 'size': '1024x1536', 'quality': 'high', 'output_format': 'png', 'prompt': prompt})
     if not r.ok: sys.exit(f'{r.status_code} from OpenAI: {r.text[:500]}')
+    print('usage', r.json().get('usage'))
     return Image.open(io.BytesIO(base64.b64decode(r.json()['data'][0]['b64_json']))).convert('RGB')
 
 
