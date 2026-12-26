@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My wardrobe</title>
+<meta name="claude:search" content="A personal wardrobe tracker, or digital closet. Add clothes from photos; each one is cut out onto the same plain background and tagged by Claude. Log what was worn, build outfits, plan days and trips on a calendar, and see cost per wear, neglected items and a wishlist. Bright yellow header like a tailor's tape measure, with a grid of clothing tiles.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="in">
+    <h1>My wardrobe</h1>
+    <nav aria-label="Sections">
+      <a href="#closet">Closet</a><a href="#wear">Wear</a><a href="#outfits">Outfits</a><a href="#plan">Plan</a><a href="#decide">Decide</a>
+    </nav>
+    <button id="add" class="ink" data-act="add">Add clothes</button>
+  </div>
+  <div class="tape" aria-hidden="true"></div>
+</header>
+<div id="jobs" role="status" aria-live="polite"></div>
+<main id="main" class="in"><p class="quiet">Opening your wardrobe…</p></main>
+<input id="files" type="file" accept="image/*" multiple hidden>
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<dialog id="pick" aria-labelledby="pick-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
