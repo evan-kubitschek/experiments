@@ -15,6 +15,16 @@ const SHAPES = {
 };
 const SHAPE_OF = { Tops: 'tee', Shirts: 'tee', Knitwear: 'tee', Activewear: 'tee', Outerwear: 'coat', Suits: 'coat', Pants: 'trousers', Shorts: 'shorts', Dresses: 'dress', Skirts: 'skirt', Shoes: 'shoe', Bags: 'bag', Accessories: 'hat' };
 
+// The parts of an outfit, and which categories can fill each one.
+const SLOTS = {
+  layer: ['Layer', ['Outerwear', 'Suits', 'Knitwear', 'Shirts']], top: ['Top', ['Tops', 'Shirts', 'Knitwear', 'Dresses', 'Activewear']], bottom: ['Bottom', ['Pants', 'Shorts', 'Skirts', 'Suits', 'Activewear']],
+  shoes: ['Shoes', ['Shoes']], mid: ['Sweater', ['Knitwear', 'Shirts']], bag: ['Bag', ['Bags']], extra: ['Accessory', ['Accessories']],
+}, CORE = ['layer', 'top', 'bottom', 'shoes'];
+const STYLE = [
+  ['build', 'Height, build and sizes', '6′2″, slim, long arms. Large tall in shirts, 33 × 34 pants'], ['fit', 'How you like clothes to fit', 'Boxy tees, relaxed pants, nothing tight in the leg'],
+  ['likes', 'Looks you like', 'Workwear, Americana, all black at night'], ['week', 'What your week needs', 'Work from home, client calls, gym three times, school runs'], ['avoid', 'Never suggest', 'Shorts at dinner, brown shoes with black pants'],
+];
+
 // ---------- small helpers ----------
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg'), pick = $('#pick');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -37,8 +47,8 @@ function toast(msg, undo) {
 
 // ---------- data ----------
 let db, assets, sample, canSee = false, downloads;
-const D = { items: {}, wears: {}, outfits: {}, plans: {}, trips: {} }, loaded = new Set();
-const ui = { view: 'closet', q: '', cat: '', color: '', season: '', sort: 'new', show: 'owned', wearDay: null, month: iso().slice(0, 7), stale: 90, ideas: null, ideaFor: '', gaps: '' };
+const D = { items: {}, wears: {}, outfits: {}, plans: {}, trips: {}, profile: {} }, KINDS = Object.keys(D).length, loaded = new Set();
+const ui = { view: 'closet', q: '', cat: '', color: '', season: '', sort: 'new', show: 'owned', wearDay: null, month: iso().slice(0, 7), stale: 90, look: null, looks: [], thinking: false, ideaFor: '', gaps: '' };
 const chain = {};   // one write at a time per document
 const queue = (path, job) => (chain[path] = (chain[path] || Promise.resolve()).catch(() => {}).then(job));
 function fail(e) {
@@ -94,6 +104,25 @@ function filtered() {
 const gridHtml = () => { const l = filtered(), groups = ui.cat ? [[ui.cat, l]] : [...CATS, ''].map(c => [c, l.filter(i => (i.category || '') === c)]).filter(g => g[1].length);
   return l.length ? groups.map(([c, x]) => `<section><h2>${c || 'Other'}</h2><div class="grid">${x.map(i => tile(i, { flag: i.studio === 'ready' ? 'New photo' : '' })).join('')}</div></section>`).join('') : `<p class="quiet">${byStatus(ui.show).length ? 'Nothing matches those filters.' : `Nothing in “${STATUS[ui.show]}” yet.`}</p>`; };
 
+const slotItems = k => byStatus('owned').filter(i => SLOTS[k][1].includes(i.category));
+const lookIds = l => uniq(live(Object.values(l?.slots || {}))).filter(id => item(id).status === 'owned');
+function generator() {
+  const l = ui.look, n = ui.looks.indexOf(l), off = ui.thinking ? ' disabled' : '';
+  const card = k => {
+    const id = lookIds(l).includes(l.slots[k]) ? l.slots[k] : '', i = item(id), held = id && l.held.includes(k), list = slotItems(k), cats = SLOTS[k][1].filter(c => list.some(x => x.category === c));
+    return `<div class="slot"><div class="row top"><strong>${SLOTS[k][0]}</strong>${id ? `<button class="hold" data-act="hold" data-v="${k}" aria-pressed="${!!held}" aria-label="Hold ${esc(i.name)}"${off}>${held ? 'Held' : 'Hold'}</button>` : ''}</div>
+      ${id ? `<button class="item" data-act="open" data-id="${esc(id)}" aria-label="Open ${esc(i.name)}">${pic(i)}</button>` : `<span class="pic none">${shape(SLOTS[k][1][0])}</span>`}
+      <select id="slot-${k}" data-slot="${k}" aria-label="${SLOTS[k][0]}"${off}><option value="">${list.length ? 'None' : 'Nothing in your closet'}</option>${cats.map(c => `<optgroup label="${c}">${opts(list.filter(x => x.category === c).map(x => [x.id, x.name]), id)}</optgroup>`).join('')}</select></div>`;
+  };
+  const shown = l && Object.keys(SLOTS).filter(k => CORE.includes(k) || k in l.slots), more = l && Object.keys(SLOTS).filter(k => !shown.includes(k) && slotItems(k).length);
+  return `<section class="band"><form id="idea-form" class="ask"><label for="idea-for">Describe the plan and the weather<textarea id="idea-for" rows="2" placeholder="Client dinner tonight, about 45 degrees and dry">${esc(ui.ideaFor)}</textarea></label><button class="ink"${off}>${ui.thinking ? 'Thinking…' : l ? l.held.length ? 'Restyle around held' : 'Try another look' : 'Get an outfit'}</button></form>
+    ${styleText() ? '' : '<p class="quiet">Suggestions get better once Claude knows your build and taste. It takes a minute to <button class="text inline" data-act="style">set up your style</button>.</p>'}</section>
+  ${l ? `<section id="look"><div class="row top"><div><h2>${esc(l.name)}</h2>${l.for ? `<p class="quiet">${esc(l.for)}</p>` : ''}</div>${ui.looks.length > 1 ? `<div class="row"><button data-act="turn" data-v="-1" aria-label="Previous look"${n < 1 ? ' disabled' : off}>‹</button><span>Look ${n + 1} of ${ui.looks.length}</span><button data-act="turn" data-v="1" aria-label="Next look"${n >= ui.looks.length - 1 ? ' disabled' : off}>›</button></div>` : ''}</div>
+    ${l.changed ? '<p class="quiet">You’ve swapped pieces since Claude suggested this.</p>' : `<p class="why">${esc(l.why)}</p>${l.tip ? `<p class="quiet"><strong>Tip:</strong> ${esc(l.tip)}</p>` : ''}`}
+    <div class="look">${shown.map(card).join('')}</div>
+    <div class="row">${more.map(k => `<button data-act="addslot" data-v="${k}"${off}>Add ${SLOTS[k][0].toLowerCase()}</button>`).join('')}<span style="flex:1"></span><button data-act="wore" data-today="1" data-ids="${esc(lookIds(l).join())}"${lookIds(l).length ? '' : ' disabled'}>Wore today</button><button class="ink" data-act="savelook"${l.saved || lookIds(l).length < 2 ? ' disabled' : ''}>${l.saved ? 'Saved' : 'Save outfit'}</button></div></section>` : ''}`;
+}
+
 const views = {
   closet() {
     const drafts = byStatus('draft');
@@ -125,10 +154,10 @@ const views = {
   outfits() {
     const l = Object.values(D.outfits).sort((a, b) => (b.created || 0) - (a.created || 0)), owned = byStatus('owned');
     if (!owned.length) return emptyCloset();
-    return `<div class="row top"><h2>Outfits</h2><button class="ink" data-act="newoutfit">Build an outfit</button></div>
-    ${sample ? `<section class="band"><form id="idea-form" class="row"><label for="idea-for" style="flex:1 1 260px">Ask Claude for ideas from your closet<input id="idea-for" placeholder="Client dinner, cold evening" value="${esc(ui.ideaFor)}"></label><button class="ink" style="align-self:end"${ui.ideas === 'busy' ? ' disabled' : ''}>${ui.ideas === 'busy' ? 'Thinking…' : 'Suggest outfits'}</button></form>
-      ${Array.isArray(ui.ideas) ? `<div class="cards">${ui.ideas.map((o, n) => `<div class="card">${collage(o.items)}<h3>${esc(o.name)}</h3><p class="quiet">${esc(o.why)}</p><div class="row"><button data-act="saveidea" data-v="${n}"${o.saved ? ' disabled' : ''}>${o.saved ? 'Saved' : 'Save outfit'}</button></div></div>`).join('') || '<p class="quiet">Claude couldn’t make a full outfit from what’s here. Add more items or change the occasion.</p>'}</div>` : ''}</section>` : ''}
-    ${l.length ? `<div class="cards">${l.map(o => `<div class="card"><button class="item" data-act="editoutfit" data-id="${esc(o.id)}">${collage(o.items)}<b>${esc(o.name)}</b><small>${esc([plural(live(o.items).length, 'item'), o.occasion].filter(Boolean).join(', '))}</small></button><div class="row"><button data-act="wore" data-today="1" data-ids="${esc(live(o.items).join())}">Wore today</button><button data-act="planoutfit" data-id="${esc(o.id)}">Plan</button></div></div>`).join('')}</div>` : '<p class="quiet">No outfits saved yet. Build one from pieces you own, then plan it for a day or log it in one tap.</p>'}`;
+    return `<div class="row top"><h2>What should I wear?</h2><div class="row"><button data-act="style">${styleText() ? 'Your style' : 'Set up your style'}</button><button data-act="newoutfit">Build it myself</button></div></div>
+    ${sample ? generator() : ''}
+    ${l.length ? '<h2>Saved outfits</h2>' : ''}
+    ${l.length ? `<div class="cards">${l.map(o => `<div class="card"><button class="item" data-act="editoutfit" data-id="${esc(o.id)}">${collage(o.items)}<b>${esc(o.name)}</b><small>${esc([plural(live(o.items).length, 'item'), o.occasion].filter(Boolean).join(', '))}</small></button>${o.tip ? `<p class="quiet">${esc(o.tip)}</p>` : ''}<div class="row"><button data-act="wore" data-today="1" data-ids="${esc(live(o.items).join())}">Wore today</button><button data-act="planoutfit" data-id="${esc(o.id)}">Plan</button></div></div>`).join('')}</div>` : '<p class="quiet">No outfits saved yet. Build one from pieces you own, then plan it for a day or log it in one tap.</p>'}`;
   },
 
   plan() {
@@ -163,7 +192,7 @@ const views = {
 };
 
 function render() {
-  if (!loaded.size || loaded.size < 5) return;
+  if (loaded.size < KINDS) return;
   const f = document.activeElement, id = main.contains(f) && f.id, sel = id && f.type !== 'date' && f.selectionStart, typed = id && f.value, chips = main.querySelector('.chips')?.scrollLeft;
   main.innerHTML = views[ui.view]();
   if (chips && main.querySelector('.chips')) main.querySelector('.chips').scrollLeft = chips;
@@ -329,7 +358,7 @@ const need = () => { if (P.sel.length) return true; toast('Choose at least one i
 function outfitDlg(id, base = {}) {
   const o = id ? D.outfits[id] : base;
   picker({ title: id ? 'Edit outfit' : 'Build an outfit', sel: o.items, save: 'Save outfit', head: `<div class="fields"><label for="o-name">Name<input id="o-name" required value="${esc(o.name)}" placeholder="Friday office"></label><label for="o-occ">Good for<input id="o-occ" value="${esc(o.occasion)}" placeholder="Work, dinner, weekend"></label></div>`,
-    async done() { if (!need()) return; const k = id || newId(); await put('outfits', k, { id: k, created: o.created || Date.now(), name: $('#o-name').value.trim(), occasion: $('#o-occ').value.trim(), items: P.sel }); closeDlg(pick); toast('Outfit saved'); },
+    async done() { if (!need()) return; const k = id || newId(); await put('outfits', k, { ...o, id: k, created: o.created || Date.now(), name: $('#o-name').value.trim(), occasion: $('#o-occ').value.trim(), items: P.sel }); closeDlg(pick); toast('Outfit saved'); },
     remove: id && (async () => { await drop('outfits', id); closeDlg(pick); toast('Outfit deleted', () => put('outfits', id, o)); }) });
 }
 function dayDlg(d, sel, name) {
@@ -346,6 +375,13 @@ function tripDlg(id) {
     remove: id && (async () => { await drop('trips', id); closeDlg(pick); toast('Trip deleted', () => put('trips', id, t)); }) });
 }
 
+// ---------- your style ----------
+function openStyle() {
+  form = { kind: 'style' }; const p = D.profile.me || {};
+  show(dlg, `<div class="dh"><h2 id="dlg-title">Your style</h2><button type="button" data-act="close">Close</button></div><form id="style-form" class="db"><p class="quiet">Claude reads this each time it suggests an outfit or a gap to fill. Write it how you’d tell a friend, and leave out anything you don’t want to share.</p>${STYLE.map(([k, t, eg]) => `<label for="st-${k}">${t}<textarea id="st-${k}" name="${k}" rows="2" maxlength="600" placeholder="${esc(eg)}">${esc(p[k])}</textarea></label>`).join('')}</form><div class="df"><span class="gap"></span><button class="ink" form="style-form">Save</button></div>`);
+}
+const readStyle = () => Object.fromEntries([...new FormData($('#style-form'))].map(([k, v]) => [k, v.trim()]));
+
 // ---------- wearing ----------
 async function setWorn(d, ids) { D.wears[d] = { items: ids }; countWears(); return ids.length ? put('wears', d, { items: ids }) : drop('wears', d); }
 async function wore(ids, d = iso()) {
@@ -354,20 +390,33 @@ async function wore(ids, d = iso()) {
 }
 
 // ---------- Claude ----------
-const brief = l => l.map((i, n) => `${n + 1}. ${[i.name, i.category, i.color, i.pattern, i.material, i.dress, i.seasons?.join('/'), `worn ${wears(i)}x`].filter(Boolean).join(' | ')}`).join('\n');
-async function ideas(forWhat) {
-  const own = byStatus('owned').slice(0, 400); ui.ideas = 'busy'; ui.ideaFor = forWhat; render();
+const brief = l => l.map((i, n) => `${n + 1}. ${[i.name, i.category, i.color, i.pattern, i.material, i.dress, i.seasons?.join('/'), `worn ${wears(i)}x`, W[i.id]?.last && `last worn ${idle(i)} days ago`].filter(Boolean).join(' | ')}`).join('\n');
+const styleText = () => { const p = D.profile.me || {}; return STYLE.filter(([k]) => p[k]).map(([k, t]) => `${t}: ${p[k]}`).join('\n'); };
+const about = () => styleText() ? `\n\nAbout me and my style. Follow this closely:\n${styleText()}` : '';
+async function restyle(forWhat) {
+  const own = byStatus('owned').slice(0, 400), num = id => own.findIndex(i => i.id === id) + 1, same = ui.look?.for === forWhat, cur = ui.look;
+  const held = Object.fromEntries((cur?.held || []).filter(k => num(cur.slots[k])).map(k => [k, cur.slots[k]])), tried = same ? ui.looks.slice(-8).map(l => lookIds(l).map(num).filter(Boolean).join(', ')) : [];
+  ui.thinking = true; ui.ideaFor = forWhat; render();
   try {
-    const r = await sample.json(`Suggest up to 3 complete, wearable outfits from this wardrobe${forWhat ? ` for: ${forWhat}` : ''}. Today is ${iso()}. Use only the numbered items. Prefer items worn less when they suit. Each outfit needs what a person would actually wear together, including shoes if there are any.
-Reply with only a JSON array: [{"name": short name, "items": [item numbers], "why": one plain sentence}]. Reply [] if no sensible outfit is possible.\n\n${brief(own)}`, { cache: false });
-    ui.ideas = (Array.isArray(r) ? r : []).map(o => ({ name: String(o?.name || 'Outfit').slice(0, 60), why: String(o?.why || '').slice(0, 240), items: uniq((Array.isArray(o?.items) ? o.items : []).map(n => own[Number(n) - 1]?.id).filter(Boolean)) })).filter(o => o.items.length > 1).slice(0, 3);
-  } catch (e) { ui.ideas = null; askFail(e); }
-  render();
+    const r = await sample.json(`You are my stylist. Put together one complete outfit from my wardrobe${forWhat ? ` for: ${forWhat}` : ' for today'}. Today is ${iso()}.
+Use only the numbered items. Fit the occasion and any weather I mention. When two pieces suit equally, pick the one I've worn less or longer ago.
+Each slot takes one item number, or null if nothing suits or it isn't needed. Allowed categories: ${Object.entries(SLOTS).map(([k, [, c]]) => `${k}: ${c.join('/')}`).join('; ')}. A dress goes in top, with bottom null. Never use an item twice. "mid" is an extra layer between top and layer. Use mid, bag and extra only when they add something.${Object.keys(held).length ? `\nI'm keeping these pieces, so build around them: ${Object.entries(held).map(([k, id]) => `${k} = ${num(id)}`).join(', ')}.` : ''}${tried.length ? `\nAlready shown, so make this one clearly different: ${tried.map(t => `[${t}]`).join(' ')}.` : ''}
+Reply with only a JSON object: {"name": short look name, "why": one or two plain sentences on why it works, "tip": one concrete tip on how to wear it, "slots": {${Object.keys(SLOTS).map(k => `"${k}": number or null`).join(', ')}}}${about()}\n\nMy wardrobe:\n${brief(own)}`, { cache: false });
+    const slots = { ...held };
+    for (const k of Object.keys(SLOTS)) { const i = own[Number(r?.slots?.[k]) - 1]; if (!slots[k] && i && SLOTS[k][1].includes(i.category) && !Object.values(slots).includes(i.id)) slots[k] = i.id; }
+    if (Object.values(slots).length < 2) toast('Claude couldn’t make a full outfit from what’s here. Add more clothes or change the plan.');
+    else {
+      const t = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+      ui.look = { for: forWhat, name: t(r.name, 60) || 'Outfit', why: t(r.why, 400), tip: t(r.tip, 300), slots, held: Object.keys(held), changed: false, saved: false };
+      ui.looks = [...(same ? ui.looks : []), ui.look].slice(-12);
+    }
+  } catch (e) { askFail(e); }
+  ui.thinking = false; render();
 }
 async function gaps() {
   ui.gaps = 'busy'; render();
   try {
-    const { text } = await sample(`Here is my wardrobe, with how often I wear each piece, then my wishlist. In under 130 words of plain text with no markdown: name up to 3 gaps that would unlock the most outfits with what I own, say which pieces duplicate each other, and say whether each wishlist item earns its place. Be specific and direct.\n\nOwned:\n${brief(byStatus('owned').slice(0, 400))}\n\nWishlist:\n${brief(byStatus('wishlist')) || 'none'}`);
+    const { text } = await sample(`Here is my wardrobe, with how often I wear each piece, then my wishlist. In under 130 words of plain text with no markdown: name up to 3 gaps that would unlock the most outfits with what I own, say which pieces duplicate each other, and say whether each wishlist item earns its place. Be specific and direct.${about()}\n\nOwned:\n${brief(byStatus('owned').slice(0, 400))}\n\nWishlist:\n${brief(byStatus('wishlist')) || 'none'}`);
     ui.gaps = text;
   } catch (e) { ui.gaps = ''; askFail(e); }
   render();
@@ -405,7 +454,11 @@ const acts = {
   async copyask() { try { await navigator.clipboard.writeText('Run the studio queue for my wardrobe app'); toast('Copied. Paste it into Claude Code.'); } catch { toast('Copying is blocked here. Type: Run the studio queue for my wardrobe app'); } },
   newoutfit: () => outfitDlg(), editoutfit: b => outfitDlg(b.dataset.id),
   planoutfit(b) { const o = D.outfits[b.dataset.id]; let d = iso(); while (D.plans[d]) d = shift(d, 1); show(pick, `<div class="dh"><h2 id="pick-title">Plan ${esc(o.name)}</h2><button type="button" data-act="close">Close</button></div><form class="db" id="when-form" data-id="${esc(o.id)}"><label for="when">Which day<input id="when" type="date" required min="${iso()}" value="${d}"></label></form><div class="df"><span class="gap"></span><button class="ink" form="when-form">Plan it</button></div>`); },
-  async saveidea(b) { const o = ui.ideas[+b.dataset.v], k = newId(); await put('outfits', k, { id: k, created: Date.now(), name: o.name, occasion: ui.ideaFor, items: o.items }); o.saved = true; render(); toast('Outfit saved'); },
+  style: openStyle,
+  hold(b) { const l = ui.look, k = b.dataset.v; l.held = l.held.includes(k) ? l.held.filter(x => x !== k) : [...l.held, k]; render(); $(`.hold[data-v=${k}]`)?.focus({ preventScroll: true }); },
+  turn(b) { ui.look = ui.looks[ui.looks.indexOf(ui.look) + +b.dataset.v] || ui.look; render(); },
+  addslot(b) { ui.look.slots[b.dataset.v] = ''; render(); $(`#slot-${b.dataset.v}`)?.focus(); },
+  async savelook() { const l = ui.look, k = newId(); await put('outfits', k, { id: k, created: Date.now(), name: l.name, occasion: l.for, tip: l.changed ? '' : l.tip, items: lookIds(l) }); l.saved = true; render(); toast('Outfit saved'); },
   day: b => dayDlg(b.dataset.v), trip: b => tripDlg(b.dataset.id),
   month(b) { const n = +b.dataset.v, [y, m] = ui.month.split('-').map(Number); ui.month = n ? iso(new Date(y, m - 1 + n, 1)).slice(0, 7) : iso().slice(0, 7); render(); },
   picktoggle(b) { const id = b.dataset.id; P.sel = P.sel.includes(id) ? P.sel.filter(x => x !== id) : [...P.sel, id]; drawPick(); },
@@ -417,13 +470,14 @@ const acts = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { if (!db) return toast('Still opening your wardrobe. Try again in a moment.'); Promise.resolve(acts[b.dataset.act]?.(b)).catch(console.warn); } });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
-  const go = { 'item-form': saveItem, 'pick-form': () => P.done(), 'idea-form': () => ideas($('#idea-for').value.trim()), 'when-form': async () => { const o = D.outfits[f.dataset.id], d = $('#when').value; await put('plans', d, { items: live(o.items), name: o.name }); closeDlg(pick); toast(`Planned for ${nice(d)}`); } }[f.id];
+  const go = { 'item-form': saveItem, 'pick-form': () => P.done(), 'style-form': async () => { await put('profile', 'me', readStyle()); closeDlg(dlg); toast('Style saved'); }, 'idea-form': () => restyle($('#idea-for').value.trim()), 'when-form': async () => { const o = D.outfits[f.dataset.id], d = $('#when').value; await put('plans', d, { items: live(o.items), name: o.name }); closeDlg(pick); toast(`Planned for ${nice(d)}`); } }[f.id];
   if (go && !f.dataset.busy) { f.dataset.busy = 1; Promise.resolve(go()).catch(console.warn).finally(() => delete f.dataset.busy); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; $('#grid').innerHTML = gridHtml(); } if (e.target.id === 'idea-for') ui.ideaFor = e.target.value; });
 document.addEventListener('change', e => {
   const t = e.target, set = { 'f-color': 'color', 'f-season': 'season', 'f-sort': 'sort' }[t.id];
   if (set) { ui[set] = t.value; $('#grid').innerHTML = gridHtml(); }
+  if (t.dataset.slot && ui.look) { const l = ui.look, k = t.dataset.slot; if (t.value && Object.entries(l.slots).some(([o, id]) => o !== k && id === t.value)) { toast('That piece is already in this outfit.'); return render(); } l.slots[k] = t.value; l.held = t.value ? uniq([...l.held, k]) : l.held.filter(x => x !== k); l.changed = true; l.saved = false; render(); }
   if (t.id === 'stale') { ui.stale = +t.value; render(); }
   if (t.id === 'wear-day' && t.value) { ui.wearDay = t.value >= iso() ? null : t.value; render(); }
   if (t.dataset.pack) { P.packed = t.checked ? [...P.packed, t.dataset.pack] : P.packed.filter(x => x !== t.dataset.pack); drawPick(); document.getElementById(t.id)?.focus(); }
@@ -436,9 +490,9 @@ addEventListener('drop', e => { e.preventDefault(); const l = [...e.dataTransfer
 
 // ---------- start ----------
 const hot = window.claude?.hot;   // keep a half-filled item form across a page update
-hot?.snapshot?.(() => ({ form: form && { id: form.id, base: form.base }, values: form ? readForm() : null }));
-let restore = null; if (hot?.ready) hot.ready(d => { restore = d?.form ? d : null; revive(); });
-function revive() { if (restore && loaded.size === 5) { const r = restore; restore = null; if (!r.form.id || item(r.form.id)) { openItem(r.form.id, r.form.base); fillForm(r.values || {}); } } }
+hot?.snapshot?.(() => ({ form: form && { kind: form.kind, id: form.id, base: form.base }, values: !form ? null : form.kind === 'style' ? readStyle() : readForm(), looks: ui.looks, at: ui.looks.indexOf(ui.look), ideaFor: ui.ideaFor }));
+let restore = null; if (hot?.ready) hot.ready(d => { if (d?.looks?.length) { ui.looks = d.looks; ui.look = d.looks[d.at] || null; } ui.ideaFor ||= d?.ideaFor || ''; restore = d?.form ? d : null; render(); revive(); });
+function revive() { if (restore && loaded.size === KINDS) { const r = restore; restore = null; if (r.form.kind === 'style') { openStyle(); for (const [k, v] of Object.entries(r.values || {})) if ($(`#st-${k}`)) $(`#st-${k}`).value = v; } else if (!r.form.id || item(r.form.id)) { openItem(r.form.id, r.form.base); fillForm(r.values || {}); } } }
 route();
 (async () => {
   if (!window.claude?.use) { main.innerHTML = '<p class="quiet">Open this page on claude.ai while signed in to see your wardrobe.</p>'; return; }
@@ -447,10 +501,10 @@ route();
   use('sample').then(async s => { sample = s; canSee = !!(await s?.limits().catch(() => null))?.images; render(); });
   db = await use('db');
   if (!db) { main.innerHTML = '<p class="quiet">Your wardrobe can’t be opened in this view. Sign in on claude.ai and open the page again.</p>'; return; }
-  const slow = setTimeout(() => { if (loaded.size < 5) main.innerHTML = '<p class="quiet">Your wardrobe can’t be reached yet. It will appear here as soon as the connection is back.</p>'; else toast('This may be out of date. Still trying to reach your saved wardrobe.'); }, 10000), sure = new Set();
+  const slow = setTimeout(() => { if (loaded.size < KINDS) main.innerHTML = '<p class="quiet">Your wardrobe can’t be reached yet. It will appear here as soon as the connection is back.</p>'; else toast('This may be out of date. Still trying to reach your saved wardrobe.'); }, 10000), sure = new Set();
   for (const c of Object.keys(D)) db.collection(c).onSnapshot(s => {
     D[c] = Object.fromEntries(s.docs.map(x => [x.id, { ...x.data(), ...(c === 'items' ? { id: x.id } : {}) }]));
-    if (!s.metadata.fromCache) { sure.add(c); if (sure.size === 5) clearTimeout(slow); }
+    if (!s.metadata.fromCache) { sure.add(c); if (sure.size === KINDS) clearTimeout(slow); }
     if (s.metadata.fromCache && s.empty && !loaded.has(c)) return;     // an empty copy isn't proof of an empty closet
     loaded.add(c); if (c === 'wears') countWears(); render(); revive();
   }, () => { clearTimeout(slow); toast('Lost the connection to your wardrobe. Reload the page to carry on.'); });

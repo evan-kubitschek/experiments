@@ -4,7 +4,7 @@ A personal wardrobe tracker that runs as a private Claude artifact.
 
 - **Closet:** add photos in bulk. Each is cut out in the browser onto one shared background, and Claude suggests the details.
 - **Wear:** tap what you wore each day.
-- **Outfits:** build them yourself or ask Claude for ideas from what you own.
+- **Outfits:** describe the plan and weather, and Claude builds a look using your saved style. Hold pieces, swap them, or build your own.
 - **Plan:** calendar of plans and past wears, plus trips with packing lists.
 - **Decide:** cost per wear, neglected items, wishlist, and items on the way out.
 
@@ -26,6 +26,7 @@ The artifact must declare `db`, `assets`, `sample` (with images), `downloads` an
 | `items/{id}` | Details, `status`, and `photo: {orig, cut, studio, use}` holding asset ids |
 | `wears/{YYYY-MM-DD}` | `items` worn that day |
 | `plans/{YYYY-MM-DD}` | `items` and `name` |
+| `profile/me` | Style notes Claude reads with each suggestion |
 | `outfits/{id}`, `trips/{id}` | Saved sets; trips also hold `packed` |
 
 ## Studio photos

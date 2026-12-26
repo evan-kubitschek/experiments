@@ -22,4 +22,4 @@ Each photo is sent to the image provider and costs the user a little. Only proce
 7. If the item already had a studio photo, delete the old asset only after the write succeeds.
 8. Report how many were made and name any that failed and why.
 
-On the first ever run, do 2 or 3 items and show them to the user before the rest.
+On the first ever run, make 2 or 3 items both ways (`--pose flat`, the default, and `--pose mannequin`), show the user both, and use the one they prefer for the rest. Then change the default in `studio.py` if needed.

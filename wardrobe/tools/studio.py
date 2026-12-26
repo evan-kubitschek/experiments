@@ -14,10 +14,15 @@ from PIL import Image, ImageOps
 
 MODEL = Path(__file__).resolve().parent.parent / 'app/vendor/u2netp.onnx'
 PROMPT = """Turn this photo into a professional e-commerce product photo of the exact same item.
-Show only the item, front on, centred, whole and upright, as an invisible-mannequin shot (for shoes: the pair, side by side, three-quarter view; for bags and accessories: standing or laid naturally).
-Remove the hanger, any person, hands, room and other objects. Straighten the garment so both sides hang evenly, sleeves relaxed at the sides, and smooth out creases from handling or storage.
+{pose}
+Remove the hanger, any person, hands, room and other objects.
 Keep the item itself identical: same colours, fabric and texture, pattern scale and placement, collar, buttons, zips, pockets, stitching, labels, logos and lettering, and signs of wear. Do not add, remove, restyle or invent any detail. If it is open, keep it open; if it is fastened, keep it fastened.
 Soft, even studio light. Plain flat light grey (#D4D4D4) background with no shadow, props or text. Square image with a margin around the item."""
+
+POSE = {
+    'flat': 'Show it as if it had been perfectly steamed and laid flat, photographed from directly above: centred, whole, upright and symmetrical, sleeves straight and relaxed beside the body, hems level, with no creases from handling or storage. Shoes: the pair, side by side. Bags and accessories: laid or standing naturally.',
+    'mannequin': 'Show it front on, centred, whole and upright, as an invisible-mannequin shot with a natural worn shape: both sides hanging evenly, sleeves relaxed at the sides, with no creases from handling or storage. Shoes: the pair, side by side, three-quarter view. Bags and accessories: standing or laid naturally.',
+}
 
 
 def gemini(jpg, prompt, model):
@@ -75,13 +80,13 @@ def place(out, alpha, size, fill):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('dst')
-    p.add_argument('--provider', choices=['gemini', 'openai'], required=True); p.add_argument('--model'); p.add_argument('--describe', default='')
+    p.add_argument('--provider', choices=['gemini', 'openai'], required=True); p.add_argument('--model'); p.add_argument('--describe', default=''); p.add_argument('--pose', choices=list(POSE), default='flat')
     p.add_argument('--no-generate', action='store_true', help='only cut out and frame the input')
     o = p.parse_args()
     im = ImageOps.exif_transpose(Image.open(o.src)).convert('RGB'); im.thumbnail((1536, 1536))
     if not o.no_generate:
         b = io.BytesIO(); im.save(b, 'JPEG', quality=92)
-        prompt = PROMPT + (f'\nThe item is: {o.describe}' if o.describe else '')
+        prompt = PROMPT.replace('{pose}', POSE[o.pose]) + (f'\nThe item is: {o.describe}' if o.describe else '')
         im = Image.open(io.BytesIO({'gemini': gemini, 'openai': openai}[o.provider](b.getvalue(), prompt, o.model)))
     cut_and_frame(im).save(o.dst, 'WEBP', quality=90)
     print('saved', o.dst)
