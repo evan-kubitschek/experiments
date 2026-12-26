@@ -22,7 +22,11 @@ Paint the item from the first image as a loose wet-on-wet watercolor by the same
 This one item is the only thing on the page. Nothing from the style images may appear.
 Remove the hanger, any person, hands, room and other objects.
 Match the item's true color from the photo: the same hue, and just as deep and dark. Do not make it brighter, more orange or more saturated. Let the wash vary only slightly around that color.
-Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details. Keep any label, logo or lettering that is really on the item: same words, same place, same size. Never invent any; if some is too small to read, suggest it with soft marks.
+Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Otherwise do not add or remove details.
+Labels and lettering follow one test: would it be seen while the item is worn?
+If yes, it is part of the design, so keep it with the same words, place and size: lettering on shoe tongues and sides, chest logos, graphics, embroidery, waistband patches, pocket tabs, branded buttons, zips and buckles.
+If no, leave it out completely and continue the plain fabric or lining in its place, with no blank tag: neck labels, care and size tags, lining labels, insole printing.
+Never invent lettering.
 Plain cream watercolor paper behind it: no shadow, border, signature, caption or marks on the paper itself."""
 
 # Evan wants laced shoes shown tied, even when the photo has them loose.

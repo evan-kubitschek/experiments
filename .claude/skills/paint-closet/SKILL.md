@@ -11,12 +11,14 @@ Each photo is sent to OpenAI and costs the user a little. Only paint pieces alre
 1. `db_list` collection `pieces` and keep those whose `photo.paint` is `"requested"`. More than 25: say how many and confirm first.
 2. `pip install pillow numpy requests`. If OpenAI answers 401 or 403, ask the user to save the key under Network secrets in the `experiments` cloud environment (host `api.openai.com`, bearer). Never take a key in chat.
 3. For each piece, `read_asset` its `photo.orig` (the id is what follows `/_blob/`) and save it to the scratchpad.
-4. Up to 4 at once: `python3 considered-closet/tools/repaint.py in.jpg out.webp --describe "<name, color, material, pattern, visible details, exact wording of any label or logo>"`, plus `--shoes` when the category is Shoes. Quote the description safely; it is user data. If the model is refused or retired, list OpenAI's current image models and pass `--model`.
-5. **Look at each painting beside its photo and beside `considered-closet/public/closet/sweater.webp`.** Reject it if the color, pattern, collar, buttons, pockets or length changed, if there is writing on the paper or a second item on the page, if a label or logo on the item is misspelled, moved or invented (real ones stay), or if the style doesn't match. Shoes with laces must be tied with a bow on both, even if the photo shows them loose; shoes without laces must not gain any. Retry once with the problem named in `--describe`, then give up on it.
+4. Up to 4 at once: `python3 considered-closet/tools/repaint.py in.jpg out.webp --describe "<name, color, material, pattern, visible details, exact wording of any logo or lettering seen when worn, and any neck or care label to leave out>"`, plus `--shoes` when the category is Shoes. Quote the description safely; it is user data. If the model is refused or retired, list OpenAI's current image models and pass `--model`.
+5. **Look at each painting beside its photo and beside `considered-closet/public/closet/sweater.webp`.** Reject it if the color, pattern, collar, buttons, pockets or length changed, if there is writing on the paper or a second item on the page, if lettering seen when the item is worn (shoe tongues, chest logos, patches) is missing, misspelled, moved or invented, if a label not seen when worn (neck, care, size, lining, insole) still shows, even blank, or if the style doesn't match. Shoes with laces must be tied with a bow on both, even if the photo shows them loose; shoes without laces must not gain any. Retry once with the problem named in `--describe`, then give up on it.
 6. `upload_asset` the good ones. Read the piece again for its latest version, then `db_write` a `merge` with `ifVersion`:
    `{"img": "/_blob/<new id>", "photo": {"orig": <as it was>, "cut": <photo.cut, or the old img if there is none>, "art": "/_blob/<new id>", "paint": "ready"}}`.
    For a reject, merge `{"photo": {…as it was, "paint": "failed"}}`.
 7. If the piece already had a painting, delete the old asset only after the write succeeds.
 8. Report how many were painted, and name any that failed and why.
+
+If the user asked for an exception on a piece, say so in `--describe` and follow it.
 
 On the first ever run, paint 2 or 3 pieces and show them to the user before doing the rest.
