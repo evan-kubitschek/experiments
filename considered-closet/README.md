@@ -1,4 +1,4 @@
-# Quiet Closet
+# Considered Closet
 
 A personal closet tracker, outfit planner and wishlist. Pieces you wear stay vivid; forgotten ones slowly fade. React + TypeScript + Vite, with no backend or accounts.
 
