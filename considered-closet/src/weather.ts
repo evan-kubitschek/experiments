@@ -5,10 +5,14 @@ import { SKIES, type Day, type Piece, type Sky, type Weather } from './types';
 const SKY_OF = (c: number): Sky => (c <= 1 ? 'clear' : c === 2 ? 'partly' : c === 3 ? 'cloudy' : c <= 48 ? 'fog' : c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : 'rain');
 export const SKY_NAMES: Record<Sky, string> = { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Storms' };
 const get = async (url: string) => { const r = await fetch(url, { signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error(`weather ${r.status}`); return r.json(); };
+const STATES = Object.fromEntries('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.toLowerCase().split(',').map(s => [s.slice(0, 2), s.slice(3)]));
+export interface Found { name: string; admin1?: string; country?: string; country_code?: string; latitude: number; longitude: number }
+/** The result that fits "City, ST", "City, State" or "City, Country"; otherwise the best-known one. */
+export const pickPlace = (l: Found[], rest: string[]) => l.find(x => rest.every(w => (STATES[w] && x.country_code === 'US' && x.admin1?.toLowerCase() === STATES[w]) || x.country_code?.toLowerCase() === w || (w.length > 2 && [x.admin1, x.country].some(v => v?.toLowerCase().startsWith(w))))) ?? l[0];
 export class NoPlace extends Error {}
 export async function findPlace(city: string): Promise<{ place: string; lat: number; lon: number }> {
   const [name, ...rest] = city.split(',').map(s => s.trim().toLowerCase()), l = (await get(`https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=${encodeURIComponent(name)}`)).results ?? [];
-  const r = l.find((x: Record<string, string>) => rest.every(w => [x.admin1, x.country, x.country_code].some(v => v?.toLowerCase().startsWith(w)))) ?? l[0]; if (!r) throw new NoPlace();
+  const r = pickPlace(l, rest); if (!r) throw new NoPlace();
   return { place: [r.name, r.admin1 ?? r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude };
 }
 export function readOpenMeteo(j: { current?: { temperature_2m?: number }; daily: Record<string, (number | string | null)[]> }): Pick<Weather, 'now' | 'days'> {

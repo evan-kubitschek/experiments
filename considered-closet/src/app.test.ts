@@ -3,7 +3,7 @@ import { costPerWear, daysAgo, daysSince, fade, iso, lastLabel, money, resting, 
 import { samplePieces, samplePrefs, sampleOutfits, sampleWishes, tidyPieces } from './sample';
 import { earned, percents, review, spending, streaks, toLetGo } from './insights';
 import { SEASONS, type Day, type Piece, type Season, type Wish } from './types';
-import { readClaude, readOpenMeteo } from './weather';
+import { pickPlace, readClaude, readOpenMeteo } from './weather';
 import { type When, describeStyle, findGaps, keyOf, learn, outfitCount, scoreMix, sorters, suggest } from './stylist';
 
 const pieces = samplePieces(), by = (id: string) => pieces.find(p => p.id === id)!, none = { piece: {}, pair: {}, choices: 0 };
@@ -89,6 +89,10 @@ describe('insights', () => {
   it('earns a wish with wears logged after it was saved', () => { const l = [bare('a', { wears: [iso(), daysAgo(1)] }), bare('b', { wears: [iso()] })]; expect(earned({ added: iso(), had: 1 } as Wish, l)).toBe(1); expect(earned({ added: daysAgo(3) } as Wish, l)).toBe(3); });
 });
 describe('weather', () => {
+  it('finds the right city', () => {
+    const at = (admin1: string, country_code = 'US', country = 'United States') => ({ name: 'Portland', admin1, country, country_code, latitude: 0, longitude: 0 }), l = [at('Oregon'), at('Maine'), at('Victoria', 'AU', 'Australia')];
+    expect([['me'], ['maine'], ['australia'], ['or', 'us'], []].map(r => pickPlace(l, r).admin1)).toEqual(['Maine', 'Maine', 'Victoria', 'Oregon', 'Oregon']);
+  });
   it('reads Open-Meteo', () => expect(readOpenMeteo({ current: { temperature_2m: 41.2 }, daily: { time: ['2026-12-26'], weather_code: [61], temperature_2m_max: [48.6], temperature_2m_min: [35.1], precipitation_probability_max: [80] } })).toEqual({ now: 41.2, days: [{ date: '2026-12-26', hi: 49, lo: 35, rain: 80, sky: 'rain' }] }));
   it('accepts only sensible answers from Claude', () => {
     const ok = { date: iso(), hi: 50, lo: 40, rain: 20, sky: 'cloudy' };
