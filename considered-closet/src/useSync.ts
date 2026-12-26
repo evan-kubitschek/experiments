@@ -23,6 +23,6 @@ export function useSync(closet: Closet, apply: (c: Closet) => void, swapPhoto: (
     document.addEventListener('visibilitychange', hide);
     return () => { document.removeEventListener('visibilitychange', hide); s.stop(); };
   }, []);
-  useEffect(() => { sync.current?.changed(); }, [closet.pieces, closet.outfits, closet.wishes, closet.prefs, closet.hidden]);
+  useEffect(() => { sync.current?.changed(); }, Object.values(closet));
   return status;
 }

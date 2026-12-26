@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TONES, type Piece, type Tone } from './types';
+import { COLORS, SEASONS, type Piece, type Season } from './types';
 
 // ---- dates: always the local calendar day ----
 export const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -8,6 +8,10 @@ export const daysAgo = (n: number) => { const d = new Date(); return iso(new Dat
 export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parseDay(s)) === s;
 export const longDate = (s: string) => parseDay(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 export const shortDate = (s: string) => parseDay(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+export const addDays = (s: string, n: number) => { const d = parseDay(s); return iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+/** Northern hemisphere, by month. */
+export const seasonOf = (s = iso()): Season => SEASONS[Math.floor(((Number(s.slice(5, 7)) + 9) % 12) / 3)];
+export const offSeason = (p: Pick<Piece, 'seasons'>, s = seasonOf()) => !!p.seasons?.length && p.seasons.length < 4 && !p.seasons.includes(s);
 export const sinceDay = (s: string) => Math.round((parseDay(iso()).getTime() - parseDay(s).getTime()) / 864e5);
 
 // ---- pieces ----
@@ -33,8 +37,12 @@ export const price = (v: string) => { const n = Number(v); return v.trim() === '
 export const art = (id: string) => `closet/${id}.webp`;
 export const src = (img: string) => (img.startsWith('data:image/') || /^\/_blob\/[\w-]+$/.test(img) ? img : import.meta.env.BASE_URL + img);
 export const webLink = (v?: string) => { try { const u = new URL(v ?? ''); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
-/** Pieces you add have no color field, so read one from the name when it is there ("Grey merino turtleneck"). */
-export const toneFrom = (name: string): Tone | undefined => { const w = name.toLowerCase().replace(/\bgray\b/g, 'grey').split(/[^a-z]+/); return TONES.find(t => w.includes(t)); };
+const ALSO: Record<string, string> = { gray: 'Grey', ivory: 'Cream', oatmeal: 'Cream', beige: 'Camel', tan: 'Camel', khaki: 'Camel', wine: 'Burgundy', red: 'Burgundy', green: 'Forest', orange: 'Rust', mustard: 'Yellow' };
+/** A color read from the name when it is there ("Grey merino turtleneck"). */
+export const colorFrom = (name: string): string | undefined => {
+  const w = ` ${name.toLowerCase().split(/[^a-z]+/).join(' ')} `;
+  return [...COLORS].sort((a, b) => b.length - a.length).find(c => w.includes(` ${c.toLowerCase()} `)) ?? Object.entries(ALSO).find(([k]) => w.includes(` ${k} `))?.[1];
+};
 
 // ---- saving: localStorage when it works, memory when it does not ----
 const memory = new Map<string, string>();
@@ -59,14 +67,25 @@ export function useSaved<T>(key: string, fallback: () => T, tidy: (v: unknown) =
   return [value, set] as const;
 }
 
-export async function readPhoto(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
+const onPaper = (im: CanvasImageSource, iw: number, ih: number, fill: number) => {
+  const c = document.createElement('canvas'); c.width = 600; c.height = 800;
+  const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 800);   // white disappears into the page
+  const k = Math.min(600 * fill / iw, 800 * fill / ih), w = iw * k, h = ih * k;
+  g.imageSmoothingQuality = 'high'; g.drawImage(im, (600 - w) / 2, (800 - h) / 2, w, h); return c.toDataURL('image/jpeg', .82);
+};
+interface Cutter { readPhoto(f: File, max: number): Promise<HTMLCanvasElement>; makeMask(c: HTMLCanvasElement, on: (p: number) => void): Promise<HTMLCanvasElement>; frame(c: HTMLCanvasElement, m: HTMLCanvasElement): HTMLCanvasElement | null }
+/** Lifts the garment off its background, in this browser. Falls back to the whole photo if that can't be done. */
+export async function readPhoto(file: File, on: (note: string) => void): Promise<{ img: string; orig: string; cut: boolean }> {
+  const m = await import(/* @vite-ignore */ new URL('cutout/photo.js', document.baseURI).href) as Cutter, photo = await m.readPhoto(file, 1200), orig = photo.toDataURL('image/jpeg', .8);
   try {
-    const im = new Image(); im.src = url; await im.decode();
-    const c = document.createElement('canvas'); c.width = 600; c.height = 800;
-    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 800);
-    const k = Math.min(600 * .84 / im.naturalWidth, 800 * .84 / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-    g.imageSmoothingQuality = 'high'; g.drawImage(im, (600 - w) / 2, (800 - h) / 2, w, h);
-    return c.toDataURL('image/jpeg', .8);
-  } finally { URL.revokeObjectURL(url); }
+    const f = m.frame(photo, await m.makeMask(photo, p => on(p < 1 ? `Getting the cutout tool ready, ${Math.round(p * 100)}%` : 'Removing the background')));
+    if (f) {   // trim the empty margin, so long and wide pieces both fill the 3:4 paper
+      const s = document.createElement('canvas'); s.width = s.height = 100; const g = s.getContext('2d', { willReadFrequently: true })!; g.drawImage(f, 0, 0, 100, 100);
+      const a = g.getImageData(0, 0, 100, 100).data; let x0 = 100, y0 = 100, x1 = 0, y1 = 0;
+      for (let i = 0; i < 1e4; i++) if (a[i * 4 + 3] > 20) { const x = i % 100, y = Math.floor(i / 100); x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+      const t = document.createElement('canvas'), k = f.width / 100; t.width = (x1 - x0) * k; t.height = (y1 - y0) * k; t.getContext('2d')!.drawImage(f, -x0 * k, -y0 * k);
+      return { img: onPaper(t, t.width, t.height, .86), orig, cut: true };
+    }
+  } catch { /* use the whole photo */ }
+  return { img: onPaper(photo, photo.width, photo.height, .84), orig, cut: false };
 }

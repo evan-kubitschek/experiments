@@ -1,10 +1,11 @@
-import { sampleOutfits, samplePieces, samplePrefs, sampleWishes, tidyHidden, tidyOutfits, tidyPieces, tidyPrefs, tidyWishes } from './sample';
-import type { Outfit, Piece, Prefs, Wish } from './types';
+import { noWeather, sampleOutfits, samplePieces, samplePrefs, sampleWishes, tidyHidden, tidyLetGo, tidyOutfits, tidyPieces, tidyPlan, tidyPrefs, tidyWeather, tidyWishes } from './sample';
+import type { LetGo, Outfit, Piece, Plan, Prefs, Weather, Wish } from './types';
 
 /** Sync for the private claude.ai page. Each piece, outfit and wish is one document, so two devices rarely touch the
  *  same one. `base` is the last cloud copy this device saw: comparing against it tells a change made here from one made
  *  elsewhere, including changes made offline. */
-export interface Closet { pieces: Piece[]; outfits: Outfit[]; wishes: Wish[]; prefs: Prefs; hidden: string[] }
+export interface Closet { pieces: Piece[]; outfits: Outfit[]; wishes: Wish[]; prefs: Prefs; hidden: string[]; plan: Plan; letgo: LetGo; weather: Weather }
+export const freshCloset = (): Closet => ({ pieces: samplePieces(), outfits: sampleOutfits(), wishes: sampleWishes(), prefs: samplePrefs(), hidden: [], plan: {}, letgo: { log: {}, keep: {} }, weather: noWeather() });
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Doc = { [k: string]: Json };
 export type Docs = Record<string, Doc>;
@@ -25,7 +26,7 @@ const isObj = (v: unknown): v is Doc => !!v && typeof v === 'object' && !Array.i
 export function toDocs(c: Closet): Docs {
   const d: Record<string, unknown> = {};
   for (const k of ['pieces', 'outfits', 'wishes'] as const) for (const x of c[k]) d[`${k}/${x.id}`] = x;
-  d['state/prefs'] = c.prefs; d['state/hidden'] = { keys: c.hidden };
+  d['state/prefs'] = c.prefs; d['state/hidden'] = { keys: c.hidden }; d['state/plan'] = c.plan; d['state/letgo'] = c.letgo; d['state/weather'] = c.weather;
   return JSON.parse(JSON.stringify(d));
 }
 /** Newest first, then the samples in their own order, as the app itself adds them. */
@@ -36,11 +37,12 @@ export function fromDocs(d: Docs): Closet {
   return {
     pieces: ordered(tidyPieces(of('pieces')), samplePieces()), outfits: ordered(tidyOutfits(of('outfits')), sampleOutfits()), wishes: ordered(tidyWishes(of('wishes')), sampleWishes()),
     prefs: tidyPrefs(d['state/prefs'] ?? {}), hidden: tidyHidden(d['state/hidden']?.keys),
+    plan: tidyPlan(d['state/plan']), letgo: tidyLetGo(d['state/letgo']), weather: tidyWeather(d['state/weather']),
   };
 }
 /** Has anyone changed the sample closet? Sample dates move with the calendar, so dates don't count. */
 const undated = (d: Docs) => canon(d).replace(/\d{4}-\d{2}-\d{2}/g, 'D');
-export const edited = (mine: Docs) => undated(mine) !== undated(toDocs({ pieces: samplePieces(), outfits: sampleOutfits(), wishes: sampleWishes(), prefs: samplePrefs(), hidden: [] }));
+export const edited = (mine: Docs) => undated(mine) !== undated(toDocs(freshCloset()));
 
 function merge3(b: Json | undefined, m: Json | undefined, t: Json | undefined, add: boolean): Json | undefined {
   if (same(m, t) || same(b, t)) return m;
@@ -59,6 +61,7 @@ export function mergeDocs(base: Docs | null, mine: Docs, theirs: Docs): Docs {
     const m = mine[p], t = theirs[p], b = base?.[p];
     let v: Doc | undefined;
     if (!base) v = t ?? (made(p.slice(p.indexOf('/') + 1)) ? m : undefined);
+    else if (m && t && p === 'state/weather') v = Number(m.at) >= Number(t.at) ? m : t;     // the newer forecast, whole
     else if (m && t) v = merge3(b, m, t, p === 'state/prefs') as Doc;
     else if (!m) v = b && same(b, t) ? undefined : t;     // removed here, unless it changed elsewhere since
     else v = b && same(b, m) ? undefined : m;             // removed elsewhere, unless it changed here since
@@ -68,6 +71,8 @@ export function mergeDocs(base: Docs | null, mine: Docs, theirs: Docs): Docs {
 }
 
 const toBlob = (url: string) => { const [head, body] = url.split(','), raw = atob(body); return new Blob([Uint8Array.from(raw, c => c.charCodeAt(0))], { type: head.slice(5).split(';')[0] }); };
+const blobs = (d: unknown) => [...canon(d ?? null).matchAll(/"\/_blob\/([\w-]+)"/g)].map(m => m[1]);
+const dataUrl = (d?: Doc) => [d?.img, (d?.photo as Doc | undefined)?.orig, (d?.photo as Doc | undefined)?.cut].find(x => typeof x === 'string' && x.startsWith('data:')) as string | undefined;
 const code = (e: unknown) => (e as { code?: string } | null)?.code ?? '';
 
 export interface Host {
@@ -99,18 +104,14 @@ export function startSync(h: Host) {
     base = { ...cloud }; h.saveBase(base);
     const todo = [...new Set([...Object.keys(merged), ...Object.keys(cloud)])].filter(p => !same(merged[p], cloud[p]) && refused.get(p) !== canon(merged[p]))
       .sort((a, b) => KINDS.findIndex(k => a.startsWith(k)) - KINDS.findIndex(k => b.startsWith(k)));
-    const isPhoto = (p: string) => String(merged[p]?.img ?? '').startsWith('data:');
-    const p = todo.find(x => assets || !isPhoto(x));
+    const p = todo.find(x => assets || !dataUrl(merged[x]));
     if (!p) { say(todo.length ? 'photo' : refused.size ? 'failed' : 'synced'); return false; }
     say('saving');
-    const v = merged[p], old = cloud[p]?.img;
+    const v = merged[p], old = blobs(cloud[p]), url = dataUrl(v);
     try {
-      if (v && isPhoto(p)) { const url = String(v.img); h.swapPhoto(url, BLOB + (await assets!.upload(toBlob(url))).id); }
-      else if (v) { await db.doc(p).set(v); drop(p, v); refused.delete(p); }
-      else {
-        await db.doc(p).delete(); drop(p); refused.delete(p);
-        if (typeof old === 'string' && old.startsWith(BLOB) && ![...Object.values(cloud), ...Object.values(toDocs(h.get()))].some(d => d.img === old)) assets?.delete(old.slice(BLOB.length)).catch(() => {});
-      }
+      if (v && url) { h.swapPhoto(url, BLOB + (await assets!.upload(toBlob(url))).id); }
+      else { await (v ? db.doc(p).set(v) : db.doc(p).delete()); drop(p, v); refused.delete(p); }
+      if (old.length) { const used = new Set(blobs([cloud, toDocs(h.get())])); for (const id of old) if (!used.has(id)) assets?.delete(id).catch(() => {}); }     // photos nothing points to any more
       tries = 0; return true;
     } catch (e) {
       const c = code(e);

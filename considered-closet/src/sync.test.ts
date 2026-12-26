@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { withWear } from './lib';
-import { sampleOutfits, samplePieces, samplePrefs, sampleWishes } from './sample';
-import { edited, fromDocs, mergeDocs, startSync, toDocs, type Closet, type Docs, type SyncState } from './sync';
+import { daysAgo, withWear } from './lib';
+import { samplePrefs } from './sample';
+import { edited, freshCloset as fresh, fromDocs, mergeDocs, startSync, toDocs, type Closet, type Docs, type SyncState } from './sync';
 import type { Piece } from './types';
 
-const fresh = (): Closet => ({ pieces: samplePieces(), outfits: sampleOutfits(), wishes: sampleWishes(), prefs: samplePrefs(), hidden: [] });
 const hat = (id: string, name = 'Hat', img = 'closet/tee.webp'): Piece => ({ id, name, cat: 'Accessories', img, wears: [] });
 const A = 'pmjnaaaa1abcde', B = 'pmjnaaaa2abcde', wait = (ms = 60) => new Promise(r => setTimeout(r, ms)), copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -26,7 +25,7 @@ class Store {
 const live: { stop(): void }[] = []; afterEach(() => live.splice(0).forEach(d => d.stop()));
 function device(store: Store, closet = fresh(), base: Docs | null = null) {
   const d = { closet, base, status: '' as SyncState, sync: null as unknown as ReturnType<typeof startSync>, stop() { d.sync.stop(); }, edit(f: (c: Closet) => Partial<Closet>) { d.closet = { ...d.closet, ...f(d.closet) }; d.sync.changed(); },
-    start() { d.sync = startSync({ use: store.use, get: () => d.closet, apply: c => { d.closet = c; }, base: d.base, saveBase: b => { d.base = copy(b); }, status: s => { d.status = s; }, swapPhoto: (a, b) => { d.closet = { ...d.closet, pieces: d.closet.pieces.map(p => (p.img === a ? { ...p, img: b } : p)) }; }, waits: { change: 5, late: 500, retry: 20 } }); live.push(d); return d; } };
+    start() { d.sync = startSync({ use: store.use, get: () => d.closet, apply: c => { d.closet = c; }, base: d.base, saveBase: b => { d.base = copy(b); }, status: s => { d.status = s; }, swapPhoto: (a, b) => { d.closet = { ...d.closet, pieces: d.closet.pieces.map(p => (p.img === a ? { ...p, img: b } : p.photo?.orig === a ? { ...p, photo: { ...p.photo, orig: b } } : p)) }; }, waits: { change: 5, late: 500, retry: 20 } }); live.push(d); return d; } };
   return d;
 }
 const wear = (id: string, day: string) => (c: Closet) => ({ pieces: c.pieces.map(p => (p.id === id ? { ...p, wears: withWear(p.wears, day) } : p)) });
@@ -48,10 +47,16 @@ describe('merging', () => {
     expect(o['state/prefs'].choices).toBe(samplePrefs().choices + 5); expect(o['pieces/coat']).toBeUndefined(); expect(o['pieces/skirt']).toBeUndefined(); expect(o['pieces/shirt'].brand).toBe('Changed');
   });
 });
+it('merges plans by day, let-go items by piece, and keeps the newer forecast whole', () => {
+  const base = toDocs(fresh()), m = copy(base), t = copy(base), d = [0, 1].map(n => daysAgo(-n)), day = (hi: number) => [{ date: d[0], hi, lo: 1, rain: 0, sky: 'clear' }];
+  m['state/plan'] = { [d[0]]: 'a|b' }; t['state/plan'] = { [d[0]]: 'c|d', [d[1]]: 'e' }; m['state/letgo'] = { log: {}, keep: { x: d[1] } }; t['state/letgo'] = { log: {}, keep: { y: d[1] } };
+  Object.assign(m['state/weather'], { at: 1, days: day(50) }); Object.assign(t['state/weather'], { at: 2, days: day(60) });
+  const c = fromDocs(mergeDocs(base, m, t)); expect(c.plan).toEqual({ [d[0]]: 'a|b', [d[1]]: 'e' }); expect(Object.keys(c.letgo.keep).sort()).toEqual(['x', 'y']); expect(c.weather.days).toEqual(day(60));
+});
 describe('two devices', () => {
   it('never saves an untouched sample closet, then uploads on the first change and reaches a new device', async () => {
     const s = new Store(), a = device(s).start(); await wait(); expect(s.writes).toEqual([]); expect(a.status).toBe('synced');
-    a.edit(wear('scarf', '2026-01-05')); await wait(150); expect(s.docs.size).toBe(12 + 3 + 2 + 2); expect(s.most).toBe(1);
+    a.edit(wear('scarf', '2026-01-05')); await wait(150); expect(s.docs.size).toBe(12 + 3 + 2 + 5); expect(s.most).toBe(1);
     const b = device(s).start(); await wait(); expect(b.closet).toEqual(a.closet); const n = s.writes.length;
     b.edit(c => ({ pieces: [hat(A), ...c.pieces] })); await wait(); expect(a.closet.pieces[0].id).toBe(A); expect(s.writes.length).toBe(n + 1);
     a.edit(c => ({ pieces: c.pieces.filter(p => p.id !== A) })); await wait(); expect(piece(b.closet, A)).toBeUndefined(); expect(s.writes.length).toBe(n + 2); expect(a.closet).toEqual(b.closet);
@@ -66,19 +71,19 @@ describe('two devices', () => {
     const c = fresh(); c.pieces = [hat(B, 'Early'), ...c.pieces]; const b = device(s, c).start(); await wait(); expect(a.closet.pieces.map(p => p.id).slice(0, 2)).toEqual([B, A]); expect(b.closet).toEqual(a.closet);
   });
   it('uploads photos as files, never in documents, and tidies up', async () => {
-    const s = new Store(), a = device(s).start(), b = device(s).start(); await wait(); a.edit(c => ({ pieces: [hat(A, 'Hat', 'data:image/jpeg;base64,AAAA'), ...c.pieces] })); await wait(150);
-    expect(piece(b.closet, A)!.img).toBe('/_blob/f1'); expect(JSON.stringify([...s.docs])).not.toContain('data:'); b.edit(c => ({ pieces: c.pieces.filter(p => p.id !== A) })); await wait(); expect(s.files.size).toBe(0); expect(piece(a.closet, A)).toBeUndefined();
+    const s = new Store(), a = device(s).start(), b = device(s).start(); await wait(); a.edit(c => ({ pieces: [hat(A, 'Hat', 'data:image/jpeg;base64,AAAA'), ...c.pieces].map((p, i) => (i ? p : { ...p, photo: { orig: 'data:image/jpeg;base64,BBBB', paint: 'requested' as const } })) })); await wait(150);
+    expect(piece(b.closet, A)).toMatchObject({ img: '/_blob/f1', photo: { orig: '/_blob/f2', paint: 'requested' } }); expect(JSON.stringify([...s.docs])).not.toContain('data:'); b.edit(c => ({ pieces: c.pieces.filter(p => p.id !== A) })); await wait(); expect(s.files.size).toBe(0); expect(piece(a.closet, A)).toBeUndefined();
   });
 });
 describe('trouble', () => {
   it('keeps changes and retries when the connection drops', async () => {
-    const s = new Store(), a = device(s).start(); await wait(); s.fail = 'unavailable'; a.edit(wear('tee', '2026-01-01')); await wait(15); expect(a.status).toBe('late'); s.fail = ''; await wait(300); expect(a.status).toBe('synced'); expect(s.docs.size).toBe(19);
+    const s = new Store(), a = device(s).start(); await wait(); s.fail = 'unavailable'; a.edit(wear('tee', '2026-01-01')); await wait(15); expect(a.status).toBe('late'); s.fail = ''; await wait(300); expect(a.status).toBe('synced'); expect(s.docs.size).toBe(22);
   });
   it('says so when writes are refused or space runs out, and never loses the closet', async () => {
     for (const [code, status] of [['invalid_argument', 'failed'], ['quota_exceeded', 'full'], ['revoked', 'lost']]) { const s = new Store(), a = device(s).start(); await wait(20); s.fail = code; a.edit(c => ({ pieces: [hat(A), ...c.pieces] })); await wait(100); expect(a.status).toBe(status); expect(piece(a.closet, A)).toBeTruthy(); }
   });
   it('does not empty this device if the cloud copy vanishes', async () => {
-    const s = new Store(), a = device(s).start(); a.edit(c => ({ pieces: [hat(A), ...c.pieces] })); await wait(150); a.stop(); s.docs.clear(); a.start(); await wait(150); expect(a.closet.pieces).toHaveLength(13); expect(s.docs.size).toBe(20);
+    const s = new Store(), a = device(s).start(); a.edit(c => ({ pieces: [hat(A), ...c.pieces] })); await wait(150); a.stop(); s.docs.clear(); a.start(); await wait(150); expect(a.closet.pieces).toHaveLength(13); expect(s.docs.size).toBe(23);
   });
   it('works from this browser when there is no database', async () => { const s = new Store(); s.use = async () => null; const a = device(s).start(); await wait(20); expect(a.status).toBe('local'); });
 });

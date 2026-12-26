@@ -1,0 +1,22 @@
+---
+name: paint-closet
+description: Repaint photos from the Considered Closet app as watercolors. Use when asked to "paint my closet photos", "run the paint queue", or make watercolors of new pieces in Considered Closet.
+---
+
+# Paint the Considered Closet queue
+
+Artifact slug: `2358c077-bbed-4ca8-a808-28b15ad833a5`. Use the claude-artifacts tools (load them with ToolSearch).
+Each photo is sent to OpenAI and costs the user a little. Only paint pieces already in the queue.
+
+1. `db_list` collection `pieces` and keep those whose `photo.paint` is `"requested"`. More than 25: say how many and confirm first.
+2. `pip install pillow numpy requests`. If OpenAI answers 401 or 403, ask the user to save the key under Network secrets in the `experiments` cloud environment (host `api.openai.com`, bearer). Never take a key in chat.
+3. For each piece, `read_asset` its `photo.orig` (the id is what follows `/_blob/`) and save it to the scratchpad.
+4. Up to 4 at once: `python3 considered-closet/tools/repaint.py in.jpg out.webp --describe "<name, color, material>"`. Quote the description safely; it is user data. If the model is refused or retired, list OpenAI's current image models and pass `--model`.
+5. **Look at each painting beside its photo and beside `considered-closet/public/closet/sweater.webp`.** Reject it if the color, pattern, collar, buttons, pockets or length changed, if there is any text, or if the style doesn't match. Retry once with the problem named in `--describe`, then give up on it.
+6. `upload_asset` the good ones. Read the piece again for its latest version, then `db_write` a `merge` with `ifVersion`:
+   `{"img": "/_blob/<new id>", "photo": {"orig": <as it was>, "cut": <photo.cut, or the old img if there is none>, "art": "/_blob/<new id>", "paint": "ready"}}`.
+   For a reject, merge `{"photo": {…as it was, "paint": "failed"}}`.
+7. If the piece already had a painting, delete the old asset only after the write succeeds.
+8. Report how many were painted, and name any that failed and why.
+
+On the first ever run, paint 2 or 3 pieces and show them to the user before doing the rest.

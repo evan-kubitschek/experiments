@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Repaint one clothing photo as a watercolor that matches the sample closet.
+
+  python3 repaint.py in.jpg out.webp [--describe "teal jacket, tan corduroy collar"]
+
+In a Claude Code cloud session the OpenAI key is a saved network secret that the proxy adds to the
+request, so no key is needed here. Elsewhere, set OPENAI_API_KEY.
+Needs: pip install pillow numpy requests
+"""
+import argparse, base64, io, os, sys
+from pathlib import Path
+import numpy as np, requests
+from PIL import Image, ImageOps
+
+ART = Path(__file__).resolve().parent.parent / 'public/closet'
+STYLE = ['sweater', 'jacket', 'loafers']
+PROMPT = """The first image is a photo of one clothing item. The other images show only the painting style to match: do not copy the garments in them.
+Paint the item from the first image as a loose wet-on-wet watercolor by the same hand, on the same paper, in the same light as the style images.
+Lay it flat, seen from directly above: whole, upright and centered, sleeves relaxed beside the body, with an even margin all around. Shoes: the pair, side by side.
+Remove the hanger, any person, hands, room and other objects.
+Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details.
+Plain cream watercolor paper behind it, with no shadow, border, text, lettering, signature or marks."""
+
+
+def paint(photo, prompt, model):
+    files = [('image[]', ('item.jpg', photo, 'image/jpeg'))] + [('image[]', (f'{s}.webp', (ART / f'{s}.webp').read_bytes(), 'image/webp')) for s in STYLE]
+    r = requests.post(os.environ.get('OPENAI_BASE_URL', 'https://api.openai.com/v1') + '/images/edits', timeout=240, files=files,
+                      headers={'Authorization': 'Bearer ' + os.environ.get('OPENAI_API_KEY', 'placeholder')},
+                      data={'model': model, 'size': '1024x1536', 'quality': 'high', 'output_format': 'png', 'prompt': prompt})
+    if not r.ok: sys.exit(f'{r.status_code} from OpenAI: {r.text[:500]}')
+    return Image.open(io.BytesIO(base64.b64decode(r.json()['data'][0]['b64_json']))).convert('RGB')
+
+
+def finish(im):
+    """Trim to 3:4 and lift the paper to white, because the app multiplies added pictures onto its own paper."""
+    im = ImageOps.fit(im, (768, 1024), Image.LANCZOS); a = np.asarray(im).astype(np.float32)
+    edge = np.concatenate([a[:24].reshape(-1, 3), a[-24:].reshape(-1, 3), a[:, :24].reshape(-1, 3), a[:, -24:].reshape(-1, 3)])
+    paper = np.percentile(edge, 35, axis=0)
+    if paper.min() < 170: sys.exit('The background is too dark to be paper. Try again.')
+    return Image.fromarray((np.clip(a / paper, 0, 1) * 255).round().astype(np.uint8))
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('dst'); p.add_argument('--describe', default=''); p.add_argument('--model', default='gpt-image-2.6-sunburst')
+    o = p.parse_args()
+    im = ImageOps.exif_transpose(Image.open(o.src)).convert('RGB'); im.thumbnail((1536, 1536)); b = io.BytesIO(); im.save(b, 'JPEG', quality=92)
+    finish(paint(b.getvalue(), PROMPT + (f'\nThe item is: {o.describe}' if o.describe else ''), o.model)).save(o.dst, 'WEBP', quality=88)
+    print('saved', o.dst)
