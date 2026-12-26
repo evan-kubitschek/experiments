@@ -47,6 +47,11 @@ describe('merging', () => {
     expect(o['state/prefs'].choices).toBe(samplePrefs().choices + 5); expect(o['pieces/coat']).toBeUndefined(); expect(o['pieces/skirt']).toBeUndefined(); expect(o['pieces/shirt'].brand).toBe('Changed');
   });
 });
+it('lets go of a piece removed elsewhere when this device only filled in new fields', () => {
+  const base = toDocs(fresh()); for (const k of ['type', 'pattern']) { delete base['pieces/tee'][k]; delete base['pieces/coat'][k]; }
+  const m = toDocs(fromDocs(base)), t = copy(base); expect(m['pieces/tee'].type).toBe('Tee'); m['pieces/coat'].brand = 'Mine'; delete t['pieces/tee']; delete t['pieces/coat'];
+  const o = mergeDocs(base, m, t); expect(o['pieces/tee']).toBeUndefined(); expect(o['pieces/coat'].brand).toBe('Mine');
+});
 it('merges plans by day, let-go items by piece, and keeps the newer forecast whole', () => {
   const base = toDocs(fresh()), m = copy(base), t = copy(base), d = [0, 1].map(n => daysAgo(-n)), day = (hi: number) => [{ date: d[0], hi, lo: 1, rain: 0, sky: 'clear' }];
   m['state/plan'] = { [d[0]]: 'a|b' }; t['state/plan'] = { [d[0]]: 'c|d', [d[1]]: 'e' }; m['state/letgo'] = { log: {}, keep: { x: d[1] } }; t['state/letgo'] = { log: {}, keep: { y: d[1] } };

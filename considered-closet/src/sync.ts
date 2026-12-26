@@ -56,7 +56,7 @@ function merge3(b: Json | undefined, m: Json | undefined, t: Json | undefined, a
 }
 /** Combine this device's closet with the cloud's. With no base this device has never synced: the cloud wins, plus anything added here. */
 export function mergeDocs(base: Docs | null, mine: Docs, theirs: Docs): Docs {
-  const out: Docs = {};
+  const out: Docs = {}, filled = base ? toDocs(fromDocs(base)) : {};     // the base as this version of the app reads it: gaps it fills are not edits
   for (const p of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
     const m = mine[p], t = theirs[p], b = base?.[p];
     let v: Doc | undefined;
@@ -64,7 +64,7 @@ export function mergeDocs(base: Docs | null, mine: Docs, theirs: Docs): Docs {
     else if (m && t && p === 'state/weather') v = Number(m.at) >= Number(t.at) ? m : t;     // the newer forecast, whole
     else if (m && t) v = merge3(b, m, t, p === 'state/prefs') as Doc;
     else if (!m) v = b && same(b, t) ? undefined : t;     // removed here, unless it changed elsewhere since
-    else v = b && same(b, m) ? undefined : m;             // removed elsewhere, unless it changed here since
+    else v = b && (same(b, m) || same(filled[p], m)) ? undefined : m;             // removed elsewhere, unless it changed here since
     if (v) out[p] = v;
   }
   return out;
