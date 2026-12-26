@@ -22,8 +22,12 @@ Paint the item from the first image as a loose wet-on-wet watercolor by the same
 This one item is the only thing on the page. Nothing from the style images may appear.
 Remove the hanger, any person, hands, room and other objects.
 Match the item's true color from the photo: the same hue, and just as deep and dark. Do not make it brighter, more orange or more saturated. Let the wash vary only slightly around that color.
-Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details.
+Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details, except brand names and logos: paint those badges and panels plain.
 Plain cream watercolor paper behind it, with no shadow, border, text, lettering, signature or marks."""
+
+# Evan wants laced shoes shown tied, even when the photo has them loose.
+SHOES = """
+If the shoes have laces, show both shoes neatly tied: each with one small, even bow at the top of the lacing, two loops and two short ends resting on the shoe, in the laces' own color and thickness. Do this even if the laces are loose, untied or tucked in the photo. It is the one change allowed to the item. If the shoes have no laces, such as loafers, slip-ons, or zip or buckle styles, do not add any."""
 
 
 def paint(photo, prompt, model, kind):
@@ -55,5 +59,5 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('dst'); p.add_argument('--describe', default=''); p.add_argument('--shoes', action='store_true'); p.add_argument('--model', default='gpt-image-2.6-sunburst')
     o = p.parse_args(); kind = 'shoes' if o.shoes else 'other'
     im = ImageOps.exif_transpose(Image.open(o.src)).convert('RGB'); im.thumbnail((1536, 1536)); b = io.BytesIO(); im.save(b, 'JPEG', quality=92)
-    finish(paint(b.getvalue(), PROMPT.replace('{pose}', POSE[kind]) + (f'\nThe item is: {o.describe}' if o.describe else ''), o.model, kind)).save(o.dst, 'WEBP', quality=88)
+    finish(paint(b.getvalue(), PROMPT.replace('{pose}', POSE[kind]) + (SHOES if o.shoes else '') + (f'\nThe item is: {o.describe}' if o.describe else ''), o.model, kind)).save(o.dst, 'WEBP', quality=88)
     print('saved', o.dst)
