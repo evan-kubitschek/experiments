@@ -16,8 +16,9 @@ ART = Path(__file__).resolve().parent.parent / 'public/closet'
 STYLE = ['sweater', 'jacket', 'loafers']
 PROMPT = """The first image is a photo of one clothing item. The other images show only the painting style to match: do not copy the garments in them.
 Paint the item from the first image as a loose wet-on-wet watercolor by the same hand, on the same paper, in the same light as the style images.
-Lay it flat, seen from directly above: whole, upright and centered, sleeves relaxed beside the body, with an even margin all around. Shoes: the pair, side by side.
+Lay it flat, seen from directly above: whole, upright and centered, sleeves relaxed beside the body, with a wide, even margin of bare paper all around. Shoes: the pair, side by side.
 Remove the hanger, any person, hands, room and other objects.
+Match the item's true color from the photo: the same hue, and just as deep and dark. Do not make it brighter, more orange or more saturated. Let the wash vary only slightly around that color.
 Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details.
 Plain cream watercolor paper behind it, with no shadow, border, text, lettering, signature or marks."""
 
@@ -38,7 +39,13 @@ def finish(im):
     edge = np.concatenate([a[:24].reshape(-1, 3), a[-24:].reshape(-1, 3), a[:, :24].reshape(-1, 3), a[:, -24:].reshape(-1, 3)])
     paper = np.percentile(edge, 35, axis=0)
     if paper.min() < 170: sys.exit('The background is too dark to be paper. Try again.')
-    return Image.fromarray((np.clip(a / paper, 0, 1) * 255).round().astype(np.uint8))
+    a = np.clip(a / paper, 0, 1) * 255; out = Image.fromarray(a.round().astype(np.uint8))
+    # The sample paintings cover at most about 92% x 86% of the page, and 80% on average across both. Shrink to match, never enlarge.
+    m = 255 - a.min(axis=2) > 38; ys, xs = np.where(m.sum(1) > 6)[0], np.where(m.sum(0) > 6)[0]
+    if not len(xs) or not len(ys): sys.exit('Nothing was painted. Try again.')
+    box = (max(xs[0] - 12, 0), max(ys[0] - 12, 0), min(xs[-1] + 13, 768), min(ys[-1] + 13, 1024)); w, h = (xs[-1] - xs[0]) / 768, (ys[-1] - ys[0]) / 1024
+    k = min(1, .92 / w, .86 / h, .8 / (w * h) ** .5); g = out.crop(box); g = g.resize((round(g.width * k), round(g.height * k)), Image.LANCZOS)
+    page = Image.new('RGB', (768, 1024), 'white'); page.paste(g, ((768 - g.width) // 2, (1024 - g.height) // 2)); return page
 
 
 if __name__ == '__main__':
