@@ -4,9 +4,12 @@ import { iso } from './lib';
 import { dayOf, findPlace, forecastPrompt, hint, NoPlace, openMeteo, readClaude, SKY_NAMES, temp } from './weather';
 import { SKIES, type Sky, type Weather } from './types';
 
-const SUN = 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8', CLOUD = 'M7 16.5a4 4 0 0 1-.3-8 5.5 5.5 0 0 1 10.6 1.2 3.4 3.4 0 0 1-.3 6.8z';
-const ICON: Record<Sky, string> = { clear: SUN, partly: `${CLOUD}M14.5 4.2a4 4 0 0 1 5.8 5M17 1.8v1.4M22 5.2l-1.2.7`, cloudy: CLOUD, fog: 'M4 8h16M6 12h12M4 16h16', rain: `${CLOUD}M8.5 19.5l-.8 2M12.5 19.5l-.8 2M16.5 19.5l-.8 2`, snow: `${CLOUD}M8 20.5h.01M12 21.5h.01M16 20.5h.01`, storm: `${CLOUD}M12.5 17.5l-2 2.7h3l-2 2.7` };
-export const SkyIcon = ({ sky }: { sky: Sky }) => <svg className="sky" viewBox="0 0 24 24" role="img" aria-label={SKY_NAMES[sky]}><path d={ICON[sky]} /></svg>;
+/** Little watercolors: a sage sun and washes of indigo cloud. */
+export const SkyIcon = ({ sky }: { sky: Sky }) => { const sun = sky === 'clear' ? 24 : 18, wet = sky === 'rain' || sky === 'storm'; return <svg className="sky" viewBox="0 0 48 48" role="img" aria-label={SKY_NAMES[sky]}>
+  {(sky === 'clear' || sky === 'partly') && <circle cx={sun} cy={sun} r="11" fill="rgba(125,154,92,.55)" />}
+  {sky !== 'clear' && <g fill="rgba(43,76,140,.38)"><circle cx="20" cy="27" r="9" /><circle cx="30" cy="24" r="11" /><circle cx="34" cy="30" r="7" /></g>}
+  {(wet || sky === 'fog') && <path d={sky === 'fog' ? 'M12 41h24M17 46h14' : sky === 'storm' ? 'M18 39l-2 5M27 36l-4 6h5l-3 5M36 39l-2 5' : 'M18 39l-2 5M26 39l-2 5M34 39l-2 5'} fill="none" stroke="#2b4c8c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+  {sky === 'snow' && <g fill="#2b4c8c"><circle cx="17" cy="42" r="2" /><circle cx="25" cy="44" r="2" /><circle cx="33" cy="42" r="2" /></g>}</svg>; };
 
 export function WeatherStrip({ w, set }: { w: Weather; set: (f: (w: Weather) => Weather) => void }) {
   const [mode, setMode] = useState<'' | 'city' | 'hand'>(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false), claude = useClaude(), day = dayOf(w);
@@ -34,7 +37,7 @@ export function WeatherStrip({ w, set }: { w: Weather; set: (f: (w: Weather) => 
   const asking = mode || (day ? '' : 'city'), old = w.at > 0 && iso(new Date(w.at)) !== iso();
   return <div className="weather">
     {!asking && day && <><SkyIcon sky={day.sky} /><p className="now">{w.now != null && !old ? temp(w.now, w.unit) : SKY_NAMES[day.sky]}</p>
-      <div><p>{[w.now != null && !old && SKY_NAMES[day.sky], `High ${temp(day.hi, w.unit)}, low ${temp(day.lo, w.unit)}`, `${day.rain}% chance of rain`].filter(Boolean).join(' · ')}</p><p className="soft">{hint(day)}</p></div>
+      <div><p>{[w.now != null && !old && SKY_NAMES[day.sky], `High ${temp(day.hi, w.unit)}, low ${temp(day.lo, w.unit)}`, `${day.rain}% chance of rain`].filter(Boolean).join(' · ')}</p><p className="hint">{hint(day)}</p></div>
       <div className="row end">{w.source !== 'you' && w.place && <button className="link" disabled={busy} onClick={() => (w.lat != null && w.lon != null && !onClaude ? direct({ place: w.place, lat: w.lat, lon: w.lon }) : look(w.place))}>Update</button>}<button className="link" onClick={() => { setNote(''); setMode('city'); }}>{w.source === 'you' || !w.place ? 'Change' : w.place}</button><button className="link" aria-label={`Show ${w.unit === 'F' ? 'Celsius' : 'Fahrenheit'}`} onClick={() => set(x => ({ ...x, unit: x.unit === 'F' ? 'C' : 'F' }))}>°{w.unit === 'F' ? 'C' : 'F'}</button></div></>}
     {asking === 'city' && <form className="row ask" onSubmit={city}><label className="sort"><span className="cap">Weather for</span><input name="city" required maxLength={60} placeholder="City, state" defaultValue={w.place === 'Your location' ? '' : w.place} /></label>
       <button className="outline" disabled={busy}>Get forecast</button>{!onClaude && 'geolocation' in navigator && <button type="button" className="link" disabled={busy} onClick={here}>Use my location</button>}<button type="button" className="link" onClick={() => { setNote(''); setMode('hand'); }}>Enter it yourself</button>{day && <button type="button" className="link" onClick={() => setMode('')}>Cancel</button>}</form>}

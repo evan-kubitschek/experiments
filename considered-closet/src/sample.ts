@@ -1,6 +1,6 @@
 import { art, daysAgo, isDay } from './lib';
 import { learn } from './stylist';
-import { CATS, COLORS, OCCASIONS, SEASONS, SKIES, type Cat, type Gone, type LetGo, type Occasion, type Outfit, type Photo, type Piece, type Plan, type Prefs, type Season, type Weather, type Wish } from './types';
+import { CATS, COLORS, OCCASIONS, PATTERNS, SEASONS, SKIES, TYPES, type Cat, type Gone, type LetGo, type Occasion, type Outfit, type Photo, type Piece, type Plan, type Prefs, type Season, type Weather, type Wish } from './types';
 
 type Row = [id: string, name: string, cat: Cat, color: string, brand: string, price: number, size: string, material: string, bought: number, worn: number[]];
 const ROWS: Row[] = [
@@ -21,7 +21,8 @@ const TAGS: Record<string, [Occasion[], Season[]]> = {
   shirt: [['Work', 'Dinner'], []], sweater: [['Weekend'], ['Fall', 'Winter']], coat: [[], ['Fall', 'Winter']], cardigan: [['Work', 'Weekend'], []], tee: [['Weekend', 'Gym'], []], trousers: [['Work', 'Dinner'], []],
   skirt: [['Work', 'Dinner'], ['Spring', 'Summer']], jeans: [['Weekend'], []], jacket: [['Weekend'], []], sneakers: [['Weekend', 'Gym'], []], loafers: [['Work', 'Dinner'], []], scarf: [[], []],
 };
-export const samplePieces = (): Piece[] => ROWS.map(([id, name, cat, color, brand, price, size, material, bought, worn]) => ({ id, name, cat, img: art(id), wears: worn.map(daysAgo), brand, price, bought: daysAgo(bought), size, material, color, occasions: TAGS[id][0], seasons: TAGS[id][1] }));
+const TYPE_OF: Record<string, string> = { shirt: 'Shirt', sweater: 'Sweater', coat: 'Coat', cardigan: 'Cardigan', tee: 'Tee', trousers: 'Trousers', skirt: 'Skirt', jeans: 'Jeans', jacket: 'Jacket', sneakers: 'Sneakers', loafers: 'Loafers', scarf: 'Scarf' };
+export const samplePieces = (): Piece[] => ROWS.map(([id, name, cat, color, brand, price, size, material, bought, worn]) => ({ id, name, cat, img: art(id), wears: worn.map(daysAgo), brand, price, bought: daysAgo(bought), size, material, color, type: TYPE_OF[id], pattern: 'Solid', occasions: TAGS[id][0], seasons: TAGS[id][1] }));
 export const sampleOutfits = (): Outfit[] => ([['easy-sunday', 'Easy Sunday', ['tee', 'jeans', 'sneakers'], [4, 18, 25, 46]], ['office-blue', 'Office blue', ['shirt', 'trousers', 'loafers'], [130]], ['cold-walk', 'Cold walk', ['sweater', 'jeans', 'coat', 'sneakers'], [9, 16, 23]]] as [string, string, string[], number[]][])
   .map(([id, name, pieces, worn]) => ({ id, name, pieces, wears: worn.map(daysAgo), created: daysAgo(Math.max(...worn)) }));
 export const samplePrefs = (): Prefs => sampleOutfits().reduce((p, o) => learn(p, o.pieces, 2 + o.wears.length), { piece: {}, pair: {}, choices: 0 } as Prefs);
@@ -48,7 +49,9 @@ export const tidyPieces = (v: unknown): Piece[] => {
     const old = (p as { tone?: unknown }).tone; delete (p as { tone?: unknown }).tone;      // colors were lowercase tones once
     if (p.color === undefined && !s && typeof old === 'string') p.color = COLORS.find(c => c.toLowerCase() === old);
     if (p.color !== undefined && !COLORS.includes(p.color)) delete p.color;
-    if (s) for (const k of ['brand', 'price', 'bought', 'size', 'material', 'color', 'occasions', 'seasons'] as const) if (p[k] === undefined) Object.assign(p, { [k]: s[k] });
+    if (s) for (const k of ['brand', 'price', 'bought', 'size', 'material', 'color', 'type', 'pattern', 'occasions', 'seasons'] as const) if (p[k] === undefined) Object.assign(p, { [k]: s[k] });
+    if (p.type && !TYPES[p.cat].includes(p.type)) p.type = '';
+    if (p.pattern && !(PATTERNS as readonly string[]).includes(p.pattern)) p.pattern = '';
     p.occasions = OCCASIONS.filter(o => strings(p.occasions).includes(o)); p.seasons = SEASONS.filter(o => strings(p.seasons).includes(o));
     if (p.photo) { const f = p.photo as Photo; p.photo = Object.fromEntries(Object.entries(f).filter(([k, x]) => ['orig', 'cut', 'art', 'paint'].includes(k) && typeof x === 'string')); }
     return p;

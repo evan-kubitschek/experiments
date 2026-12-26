@@ -37,11 +37,13 @@ export const dayOf = (w: Weather, date = iso()) => w.days.find(d => d.date === d
 export const temp = (f: number, unit: 'F' | 'C') => `${Math.round(unit === 'C' ? (f - 32) / 1.8 : f)}°`;
 const mean = (d: Day) => (d.hi + d.lo) / 2;
 export function hint(d: Day): string {
-  if (d.sky === 'snow') return 'Snow. Boots and your warmest coat.';
-  if (d.rain >= 50 || d.sky === 'storm') return mean(d) < 50 ? 'Cold and wet. Skip canvas and suede.' : 'Rain likely. Skip canvas and suede.';
-  if (mean(d) < 40) return 'Cold all day. Wear a coat.';
-  if (d.hi - d.lo >= 25) return 'Cool start, warmer later. Bring a layer.';
-  return mean(d) < 60 ? 'Cool. A layer will help.' : d.hi >= 82 ? 'Hot. Keep it light.' : 'Mild. Wear what you like.';
+  const feel = (d.hi * 2 + d.lo) / 3, wet = d.rain >= 50 || d.sky === 'rain' || d.sky === 'storm';
+  if (d.sky === 'snow') return 'Snow, so boots and your warmest coat';
+  if (feel < 46) return wet ? 'Cold and wet, so warm layers and boots' : 'Cold, so wool and a coat';
+  if (feel < 59) return wet ? 'Cool and rainy, so a layer and boots' : 'Cool, so a light layer';
+  if (!wet && d.hi - d.lo >= 25) return 'Cool start and warmer later, so bring a layer';
+  if (feel < 72) return wet ? 'Mild with rain, so boots over canvas' : 'Mild, so a layer is optional';
+  return wet ? 'Warm with showers, so light pieces and closed shoes' : 'Warm, so light pieces and no layer';
 }
 /** How warm a piece is, from -1 to 1, read from its name and material. */
 export const warmth = (p: Pick<Piece, 'name' | 'material' | 'cat'>) => {
