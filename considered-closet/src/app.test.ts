@@ -66,6 +66,11 @@ describe('stylist', () => {
   it('upgrades pieces saved before colors and tags', () => expect(tidyPieces([{ id: 'x', name: 'Hat', cat: 'Tops', img: 'a', wears: [], tone: 'camel' }, { id: 'tee', wears: [], tone: 'white' }]).map(p => [p.color, p.occasions, 'tone' in p])).toEqual([['Camel', [], false], ['White', ['Weekend', 'Gym'], false]]));
 });
 const bare = (id: string, o: Partial<Piece>): Piece => ({ id, name: id, cat: 'Tops', img: '', wears: [], ...o });
+it('starts new pieces in full color, and fades them if they are never worn', () => {
+  const id = `p${Date.now().toString(36)}abcde`, old = `p${(Date.now() - 200 * 864e5).toString(36)}abcde`, w = { wears: [] };
+  expect([fade({ ...w, id }), fade({ ...w, id: old }), fade({ ...w, id, bought: daysAgo(300) }), fade({ ...w, id: 'scarf', bought: daysAgo(1) }), fade(w)]).toEqual([0, 1, 1, 0, 1]);
+  expect([resting({ ...w, id }), resting({ ...w, id: old })]).toEqual([false, true]);
+});
 describe('insights', () => {
   const gone = { log: {}, keep: {} };
   it('adds up spending', () => {

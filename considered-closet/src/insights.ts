@@ -1,11 +1,11 @@
-import { addDays, costPerWear, daysSince, iso, parseDay, sinceDay } from './lib';
+import { addDays, costPerWear, daysSince, iso, parseDay, resting, sinceDay } from './lib';
 import type { LetGo, Outfit, Piece, Wish } from './types';
 
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), priced = (l: Piece[]) => l.filter(p => p.price != null);
 export function spending(pieces: Piece[], letgo: LetGo, year = iso().slice(0, 4)) {
   const p = priced(pieces), worn = p.filter(x => x.wears.length), wears = sum(p.map(x => x.wears.length)), by = (l: Piece[], up: number) => [...l].sort((a, b) => up * (costPerWear(a)! - costPerWear(b)!)).slice(0, 3);
   return {
-    year: sum([...p, ...Object.values(letgo.log)].filter(x => x.bought?.startsWith(year)).map(x => x.price ?? 0)), value: sum(p.map(x => x.price!)), resting: sum(p.filter(x => daysSince(x) >= 90).map(x => x.price!)),
+    year: sum([...p, ...Object.values(letgo.log)].filter(x => x.bought?.startsWith(year)).map(x => x.price ?? 0)), value: sum(p.map(x => x.price!)), resting: sum(p.filter(resting).map(x => x.price!)),
     average: wears ? sum(p.map(x => x.price!)) / wears : null, best: by(worn, 1), costliest: by(p, -1),
   };
 }

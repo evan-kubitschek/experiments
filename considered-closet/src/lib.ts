@@ -17,7 +17,11 @@ export const sinceDay = (s: string) => Math.round((parseDay(iso()).getTime() - p
 // ---- pieces ----
 type Worn = Pick<Piece, 'wears'>;
 export const daysSince = (p: Worn) => (p.wears.length ? sinceDay(p.wears[0]) : Infinity);
-export const resting = (p: Worn) => daysSince(p) >= 90;
+/** Pieces added here carry the time they were added in their id. */
+const addedOn = (id = '') => { const t = parseInt(/^p([0-9a-z]{8})[0-9a-z]{1,5}$/.exec(id)?.[1] ?? '', 36); return t > 17e11 && t < Date.now() + 864e5 ? iso(new Date(t)) : ''; };
+/** Days a piece has gone unworn. If it was never worn, that starts when it was bought or added, so a new piece starts in full color. */
+export const idle = (p: Worn & { id?: string; bought?: string }) => { if (p.wears.length) return daysSince(p); const from = p.bought || addedOn(p.id); return from ? Math.max(0, sinceDay(from)) : Infinity; };
+export const resting = (p: Worn & { id?: string; bought?: string }) => idle(p) >= 90;
 export const lastLabel = (p: Worn) => {
   const d = daysSince(p);
   if (d === Infinity) return 'Never worn';
@@ -26,7 +30,7 @@ export const lastLabel = (p: Worn) => {
   return d < 60 ? `Worn ${d} days ago` : `Worn ${Math.round(d / 30)} months ago`;
 };
 export const costPerWear = (p: Piece) => (p.price == null ? null : p.price / Math.max(1, p.wears.length));
-export const fade = (p: Worn) => { const d = daysSince(p); return d === Infinity ? 1 : Math.min(1, Math.max(0, (d - 3) / 117)); };
+export const fade = (p: Worn & { id?: string; bought?: string }) => { const d = idle(p); return d === Infinity ? 1 : Math.min(1, Math.max(0, (d - 3) / 117)); };
 export const withWear = (wears: string[], day: string) => (!isDay(day) || day > iso() ? wears : [...new Set([day, ...wears])].sort().reverse());
 export const lovedCount = (p: Worn) => p.wears.filter(w => sinceDay(w) <= 90).length;
 
