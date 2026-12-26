@@ -13,18 +13,21 @@ import numpy as np, requests
 from PIL import Image, ImageOps
 
 ART = Path(__file__).resolve().parent.parent / 'public/closet'
-STYLE = ['sweater', 'jacket', 'loafers']
+# Shoes get shoe examples and everything else gets clothes: a shoe example once put loafers under a sweatshirt.
+STYLE = {'shoes': ['loafers', 'sneakers', 'boots'], 'other': ['sweater', 'jacket', 'trousers']}
+POSE = {'shoes': 'Show the pair side by side', 'other': 'Lay it flat, sleeves relaxed beside the body if it has them'}
 PROMPT = """The first image is a photo of one clothing item. The other images show only the painting style to match: do not copy the garments in them.
 Paint the item from the first image as a loose wet-on-wet watercolor by the same hand, on the same paper, in the same light as the style images.
-Lay it flat, seen from directly above: whole, upright and centered, sleeves relaxed beside the body, with a wide, even margin of bare paper all around. Shoes: the pair, side by side.
+{pose}, seen from directly above: whole, upright and centered, with a wide, even margin of bare paper all around.
+This one item is the only thing on the page. Nothing from the style images may appear.
 Remove the hanger, any person, hands, room and other objects.
 Match the item's true color from the photo: the same hue, and just as deep and dark. Do not make it brighter, more orange or more saturated. Let the wash vary only slightly around that color.
 Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details.
 Plain cream watercolor paper behind it, with no shadow, border, text, lettering, signature or marks."""
 
 
-def paint(photo, prompt, model):
-    files = [('image[]', ('item.jpg', photo, 'image/jpeg'))] + [('image[]', (f'{s}.webp', (ART / f'{s}.webp').read_bytes(), 'image/webp')) for s in STYLE]
+def paint(photo, prompt, model, kind):
+    files = [('image[]', ('item.jpg', photo, 'image/jpeg'))] + [('image[]', (f'{s}.webp', (ART / f'{s}.webp').read_bytes(), 'image/webp')) for s in STYLE[kind]]
     r = requests.post(os.environ.get('OPENAI_BASE_URL', 'https://api.openai.com/v1') + '/images/edits', timeout=240, files=files,
                       headers={'Authorization': 'Bearer ' + os.environ.get('OPENAI_API_KEY', 'placeholder')},
                       data={'model': model, 'size': '1024x1536', 'quality': 'high', 'output_format': 'png', 'prompt': prompt})
@@ -49,8 +52,8 @@ def finish(im):
 
 
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('dst'); p.add_argument('--describe', default=''); p.add_argument('--model', default='gpt-image-2.6-sunburst')
-    o = p.parse_args()
+    p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('dst'); p.add_argument('--describe', default=''); p.add_argument('--shoes', action='store_true'); p.add_argument('--model', default='gpt-image-2.6-sunburst')
+    o = p.parse_args(); kind = 'shoes' if o.shoes else 'other'
     im = ImageOps.exif_transpose(Image.open(o.src)).convert('RGB'); im.thumbnail((1536, 1536)); b = io.BytesIO(); im.save(b, 'JPEG', quality=92)
-    finish(paint(b.getvalue(), PROMPT + (f'\nThe item is: {o.describe}' if o.describe else ''), o.model)).save(o.dst, 'WEBP', quality=88)
+    finish(paint(b.getvalue(), PROMPT.replace('{pose}', POSE[kind]) + (f'\nThe item is: {o.describe}' if o.describe else ''), o.model, kind)).save(o.dst, 'WEBP', quality=88)
     print('saved', o.dst)
