@@ -22,8 +22,8 @@ Paint the item from the first image as a loose wet-on-wet watercolor by the same
 This one item is the only thing on the page. Nothing from the style images may appear.
 Remove the hanger, any person, hands, room and other objects.
 Match the item's true color from the photo: the same hue, and just as deep and dark. Do not make it brighter, more orange or more saturated. Let the wash vary only slightly around that color.
-Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details, except brand names and logos: paint those badges and panels plain.
-Plain cream watercolor paper behind it, with no shadow, border, text, lettering, signature or marks."""
+Keep the item recognizable: same shape, length, colors, pattern, collar, buttons, zips and pockets. Do not add or remove details. Keep any label, logo or lettering that is really on the item: same words, same place, same size. Never invent any; if some is too small to read, suggest it with soft marks.
+Plain cream watercolor paper behind it: no shadow, border, signature, caption or marks on the paper itself."""
 
 # Evan wants laced shoes shown tied, even when the photo has them loose.
 SHOES = """
