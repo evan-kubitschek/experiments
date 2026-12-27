@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { costPerWear, daysAgo, daysSince, fade, iso, lastLabel, money, resting, colorFrom, offSeason, seasonOf, webLink, withWear } from './lib';
-import { samplePieces, samplePrefs, sampleOutfits, sampleWishes, tidyPieces } from './sample';
+import { samplePieces, samplePrefs, sampleOutfits, sampleWishes, tidyOutfits, tidyPieces } from './sample';
 import { earned, percents, review, spending, streaks, toLetGo } from './insights';
 import { SEASONS, type Day, type Piece, type Season, type Wish } from './types';
 import { pickPlace, readClaude, readOpenMeteo } from './weather';
@@ -63,6 +63,10 @@ describe('stylist', () => {
     expect(score('coat', { day: cold })).toBeGreaterThan(score('jacket', { day: cold })); expect(score('sweater', { day: cold })).toBeGreaterThan(score('tee', { day: cold })); expect(score('loafers', { day: wet })).toBeGreaterThan(score('sneakers', { day: wet }));
   });
   it('knows the seasons', () => { expect(['01', '03', '06', '09', '12'].map(m => seasonOf(`2026-${m}-15`))).toEqual(['Winter', 'Spring', 'Summer', 'Fall', 'Winter']); expect([[], ['Summer'], [...SEASONS]].map(s => offSeason({ seasons: s as Season[] }, 'Winter'))).toEqual([false, true, false]); });
+  it('keeps a painted look only when it is usable', () => {
+    const t = (look: unknown) => tidyOutfits([{ id: 'a', pieces: ['x'], wears: [], look }])[0].look;
+    expect(t({ img: '/_blob/a1', paint: 'ready' })).toEqual({ img: '/_blob/a1', paint: 'ready' }); expect(t({ paint: 'requested' })).toEqual({ paint: 'requested' }); expect(t({ img: 'http://x', paint: 'ready' })).toBeUndefined(); expect(t(undefined)).toBeUndefined();
+  });
   it('fills in type and pattern for samples only, keeps edits, and drops what does not fit', () => expect(tidyPieces([{ id: 'tee', cat: 'Tops', wears: [] }, { id: 'shirt', cat: 'Tops', wears: [], type: '', pattern: 'Check' }, { id: 'x', name: 'Knit', cat: 'Tops', wears: [] }, { id: 'y', name: 'Knit', cat: 'Shoes', wears: [], type: 'Sweater', pattern: 'Plaid' }]).map(p => [p.type, p.pattern]))
     .toEqual([['Tee', 'Solid'], ['', 'Check'], [undefined, undefined], ['', '']]));
   it('upgrades pieces saved before colors and tags', () => expect(tidyPieces([{ id: 'x', name: 'Hat', cat: 'Tops', img: 'a', wears: [], tone: 'camel' }, { id: 'tee', wears: [], tone: 'white' }]).map(p => [p.color, p.occasions, 'tone' in p])).toEqual([['Camel', [], false], ['White', ['Weekend', 'Gym'], false]]));

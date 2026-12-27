@@ -13,7 +13,7 @@ On its private claude.ai page, the closet syncs between devices through that pag
 
 Weather comes from [Open-Meteo](https://open-meteo.com/) (no key). claude.ai pages can't call other sites, so there Claude looks the forecast up when asked. It can always be typed in by hand.
 
-Photos have their background removed in the browser (`public/cutout/`, shared with `wardrobe/app/`). On claude.ai, Claude can fill in the details from the photo. Watercolors are painted by OpenAI in a Claude Code session: pieces wait in a queue until someone runs the `paint-closet` skill, which uses `tools/repaint.py`.
+Photos have their background removed in the browser (`public/cutout/`, shared with `wardrobe/app/`). On claude.ai, Claude can fill in the details from the photo. Watercolors are painted by OpenAI in a Claude Code session: pieces wait in a queue until someone runs the `paint-closet` skill, which uses `tools/repaint.py`. The same skill paints saved outfits on the owner's watercolor figure with `tools/paint_look.py`; the figure is kept with the synced closet, not in this repository.
 
 - `src/lib.ts`: dates, seasons, cost per wear, fading, saving, photo handling
 - `src/stylist.ts`: suggestions, learning, style summary, gaps

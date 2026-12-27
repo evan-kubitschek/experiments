@@ -10,10 +10,11 @@ import { Week } from './Week';
 
 export interface Mix { ids: string[] | null; at: number; done: '' | 'saved' | 'worn'; layer: boolean; rediscover: boolean; occasion: Occasion | '' }
 interface Props {
+  canPaint: boolean;
   pieces: Piece[]; outfits: Outfit[]; prefs: Prefs; mix: Mix | null; skipped: Set<string>; setMix: Dispatch<SetStateAction<Mix | null>>; setOutfits: Dispatch<SetStateAction<Outfit[]>>;
   plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>; weather: Weather; setWeather: Dispatch<SetStateAction<Weather>>; teach: (ids: string[], w: number) => void; wearPieces: (ids: string[]) => void; saveOutfit: (ids: string[], name?: string, worn?: boolean) => void;
 }
-export function Outfits({ pieces, outfits, prefs, mix, skipped, setMix, setOutfits, teach, wearPieces, saveOutfit, plan, setPlan, weather, setWeather }: Props) {
+export function Outfits({ canPaint, pieces, outfits, prefs, mix, skipped, setMix, setOutfits, teach, wearPieces, saveOutfit, plan, setPlan, weather, setWeather }: Props) {
   const [building, setBuilding] = useState(false), [open, setOpen] = useState<string | null>(null), by = useMemo(() => new Map(pieces.map(p => [p.id, p])), [pieces]), able = canSuggest(pieces);
   const saved = outfits.map(o => ({ ...o, pieces: o.pieces.filter(id => by.has(id)) })).filter(o => o.pieces.length);
   const shown = saved.find(o => o.id === open);
@@ -45,9 +46,16 @@ export function Outfits({ pieces, outfits, prefs, mix, skipped, setMix, setOutfi
         <p className="soft">{o.wears.length ? `Worn ${plural(o.wears.length, 'time')} · last ${shortDate(o.wears[0])}` : 'Not worn yet'}</p>
         <div className="row"><button className="link" disabled={worn} onClick={() => { setOutfits(l => l.map(x => (x.id === o.id ? { ...x, wears: withWear(x.wears, iso()) } : x))); wearPieces(o.pieces); teach(o.pieces, 3); }}>{worn ? 'Worn today' : 'Wear today'}</button><button className="link danger" onClick={() => setOutfits(l => l.filter(x => x.id !== o.id))}>Delete</button></div>
       </article>; })}</div> : <p className="empty">No outfits saved yet</p>}</section>
-    <Modal open={!!shown} onClose={() => setOpen(null)} label={shown?.name ?? 'Outfit'}>{shown && <><div className="top"><h2>{shown.name}</h2><CloseButton onClick={() => setOpen(null)} /></div><div className="today"><Look pieces={shown.pieces.map(id => by.get(id)!)} /><div className="beside"><LookList pieces={shown.pieces.map(id => by.get(id)!)} /></div></div></>}</Modal>
+    <Modal open={!!shown} onClose={() => setOpen(null)} label={shown?.name ?? 'Outfit'}>{shown && <><div className="top"><h2>{shown.name}</h2><CloseButton onClick={() => setOpen(null)} /></div><Opened key={shown.id} outfit={shown} pieces={shown.pieces.map(id => by.get(id)!)} canPaint={canPaint} onPaint={() => setOutfits(l => l.map(o => (o.id === shown.id ? { ...o, look: { ...o.look, paint: 'requested' } } : o)))} /></>}</Modal>
     <Modal open={building} onClose={() => setBuilding(false)} label="Build an outfit" className="build">{building && <Builder pieces={pieces} onClose={() => setBuilding(false)} onSave={(name, l) => { saveOutfit(l, name); teach(l, 2.5); setBuilding(false); }} />}</Modal>
   </div>;
+}
+function Opened({ outfit, pieces, canPaint, onPaint }: { outfit: Outfit; pieces: Piece[]; canPaint: boolean; onPaint: () => void }) {
+  const { look } = outfit, [flat, setFlat] = useState(false), worn = look?.img && !flat;
+  return <div className="today">{worn ? <div className="art still me"><img src={src(look.img!)} alt={`${outfit.name}, painted on you`} width="768" height="1024" /></div> : <Look pieces={pieces} />}
+    <div className="beside"><LookList pieces={pieces} />{(look?.img || canPaint) && <div className="row">{look?.img && <button className="link" onClick={() => setFlat(f => !f)}>{worn ? 'Show pieces' : 'Show on me'}</button>}
+      {look?.paint === 'requested' ? <p className="soft small" role="status">Waiting to be painted. In Claude Code, say “paint my closet”.</p> : canPaint && <button className="link" onClick={onPaint}>{look?.img ? 'Paint it again' : 'Paint this look'}</button>}</div>}
+      {look?.paint === 'failed' && <p className="soft small">The last painting didn’t match the outfit closely enough.</p>}</div></div>;
 }
 function Builder({ pieces, onClose, onSave }: { pieces: Piece[]; onClose: () => void; onSave: (name: string, ids: string[]) => void }) {
   const [name, setName] = useState(''), [sel, setSel] = useState<string[]>([]), ok = sel.length >= 2;

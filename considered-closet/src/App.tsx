@@ -44,7 +44,7 @@ export function App() {
   const teach = (ids: string[], w: number) => setPrefs(p => learn(p, ids, w));
   const logPieces = (ids: string[], day = iso()) => setPieces(l => l.map(p => (ids.includes(p.id) ? { ...p, wears: withWear(p.wears, day) } : p)));
   const patchPiece = (id: string, v: Partial<Piece>) => setPieces(l => l.map(p => (p.id === id ? { ...p, ...v } : p)));
-  const removePiece = (id: string) => { setPieces(l => l.filter(p => p.id !== id)); setOutfits(l => l.map(o => ({ ...o, pieces: o.pieces.filter(x => x !== id) })).filter(o => o.pieces.length)); };
+  const removePiece = (id: string) => { setPieces(l => l.filter(p => p.id !== id)); setOutfits(l => l.map(({ look, ...o }) => (o.pieces.includes(id) ? { ...o, pieces: o.pieces.filter(x => x !== id) } : { ...o, ...(look && { look }) })).filter(o => o.pieces.length)); };
   const saveOutfit = (ids: string[], name?: string, worn = false) => setOutfits(l => {
     const same = l.find(o => keyOf(o.pieces) === keyOf(ids));
     if (same && !name) return worn ? l.map(o => (o === same ? { ...o, wears: withWear(o.wears, iso()) } : o)) : l;
@@ -80,7 +80,7 @@ export function App() {
         </div>
         {TABS.map(t => <div key={t} role="tabpanel" id={`panel-${t}`} aria-labelledby={`tab-${t}`} hidden={tab !== t}>{tab !== t ? null
           : t === 'Closet' ? <Closet pieces={pieces} canPaint={sync !== 'local'} onLog={logPieces} onPatch={patchPiece} onRemove={removePiece} onAdd={p => setPieces(l => [p, ...l])} />
-          : t === 'Outfits' ? <Outfits {...{ pieces, outfits, prefs, mix, setMix, teach, saveOutfit, plan, setPlan, weather, setWeather }} skipped={skipped.current} wearPieces={logPieces} setOutfits={setOutfits} />
+          : t === 'Outfits' ? <Outfits {...{ pieces, outfits, prefs, mix, setMix, teach, saveOutfit, plan, setPlan, weather, setWeather }} skipped={skipped.current} canPaint={sync !== 'local'} wearPieces={logPieces} setOutfits={setOutfits} />
           : t === 'Insights' ? <Insights {...{ pieces, outfits, letgo, goLet }} onKeep={(id, until) => setLetgo(l => ({ ...l, keep: { ...l.keep, [id]: until } }))} />
           : <Wishlist {...{ pieces, wishes, hidden, buy }} onEdit={(id, v) => setWishes(l => l.map(w => (w.id === id ? { ...w, ...v } : w)))} onAdd={w => setWishes(l => [w, ...l])} onRemove={id => setWishes(l => l.filter(w => w.id !== id))} onHide={k => setHidden(l => [...new Set([...l, k])])} />}</div>)}
         {FINE[sync] && !(sync === 'local' && unsaved.length) && <p className="synced">{FINE[sync]}</p>}

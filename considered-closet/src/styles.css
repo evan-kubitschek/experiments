@@ -70,7 +70,7 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 /* the stock paintings bring opaque paper, so trim the part that is tucked under a neighbor */
 .look .art img:not([src^="data:"],[src^="/_blob/"]){clip-path:inset(calc(var(--b)*100%) 0)}
 .tier .side{flex:none;width:25%;align-self:center;display:grid}.beside{display:grid;gap:24px;align-content:center}
-.looklist{list-style:none;margin:0;padding:0}.looklist li{display:grid;gap:2px;padding-block:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.looklist small{font-size:15px;color:var(--ink-soft)}dialog .today{margin-top:20px}
+.looklist{list-style:none;margin:0;padding:0}.looklist li{display:grid;gap:2px;padding-block:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.looklist small{font-size:15px;color:var(--ink-soft)}dialog .today{margin-top:20px}.me{max-width:440px;margin-inline:auto}
 @keyframes rise{from{top:12px}}@keyframes appear{from{opacity:0}}
 .style{display:grid;gap:28px}.summary{font-size:22px;line-height:1.4;max-width:30ch}.style dl{display:grid}.style dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;padding-block:12px;border-bottom:1px solid var(--line)}.style dt{padding-top:3px}
 .outfits{display:grid;gap:56px 48px}.outfits article{display:grid;gap:4px;align-content:start}.strip{width:100%;padding:0;border:0;background:none;color:inherit;cursor:pointer;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-bottom:8px}

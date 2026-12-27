@@ -1,6 +1,6 @@
 ---
 name: paint-closet
-description: Repaint photos from the Considered Closet app as watercolors. Use when asked to "paint my closet photos", "run the paint queue", or make watercolors of new pieces in Considered Closet.
+description: Repaint photos from the Considered Closet app as watercolors. Use when asked to "paint my closet photos", "run the paint queue", paint an outfit on the user's figure ("paint this look"), or make watercolors of new pieces in Considered Closet.
 ---
 
 # Paint the Considered Closet queue
@@ -19,6 +19,16 @@ Each photo is sent to OpenAI and costs the user a little. Only paint pieces alre
    For a reject, merge `{"photo": {…as it was, "paint": "failed"}}`.
 7. If the piece already had a painting, delete the old asset only after the write succeeds.
 8. Report how many were painted, and name any that failed and why.
+
+## Outfits waiting to be painted on the user
+
+Do these after the pieces, so new paintings can be used. About 7 cents each.
+
+1. `db_list` collection `outfits` and keep those whose `look.paint` is `"requested"`. More than 10: say how many and confirm first.
+2. `read_asset` the user's painted figure, `5b2d0f4958d3afb4b1d7a35235017957`, and the `img` of each piece in the outfit (a path starting `closet/` is in `considered-closet/public/`). Never send a photo of the user; the painted figure is enough. If they want the figure changed, use `--adjust`, show it to them, upload it and put the new id here.
+3. `python3 considered-closet/tools/paint_look.py figure.webp out.webp <pieces> --describe "jacket: …; top: …; trousers: …; shoes: …"`. Name what is missing too ("no trousers are given, so keep his plain grey ones").
+4. Look at it beside the pieces and the figure. Reject it if the face, build or pose changed, the head or feet are cut off, a piece is missing, extra or changed in color, pattern or length, or the style doesn't match. Retry once, then give up on it.
+5. `upload_asset`, read the outfit again, then `db_write` a `merge` with `ifVersion`: `{"look": {"img": "/_blob/<new id>", "paint": "ready"}}`. For a reject, `{"look": {"paint": "failed"}}`, which keeps any earlier painting. Delete the replaced painting only after the write succeeds.
 
 If the user asked for an exception on a piece, say so in `--describe` and follow it.
 

@@ -22,7 +22,8 @@ export const FAMILY = Object.fromEntries(Object.entries(PALETTE).flatMap(([f, l]
 /** `orig` is the photo as taken, `cut` the cutout, `art` the watercolor. `img` on the piece is whichever is showing. */
 export interface Photo { orig?: string; cut?: string; art?: string; paint?: 'requested' | 'ready' | 'failed' }
 export interface Piece { id: string; name: string; cat: Cat; img: string; wears: string[]; brand?: string; price?: number | null; bought?: string; size?: string; material?: string; color?: string; type?: string; pattern?: string; occasions?: Occasion[]; seasons?: Season[]; photo?: Photo }
-export interface Outfit { id: string; name: string; pieces: string[]; wears: string[]; created: string }
+/** `look` is the outfit painted on the owner's watercolor figure. */
+export interface Outfit { id: string; name: string; pieces: string[]; wears: string[]; created: string; look?: { img?: string; paint: 'requested' | 'ready' | 'failed' } }
 export interface Prefs { piece: Record<string, number>; pair: Record<string, number>; choices: number }
 /** `had` is how many wears were already logged for the day it was saved, so only later ones count toward earning it. */
 export interface Wish { id: string; name: string; cat: Cat; brand?: string; price?: number | null; target?: number | null; link?: string; note?: string; img: string; added: string; had?: number; gap?: string }

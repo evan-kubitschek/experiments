@@ -57,7 +57,8 @@ export const tidyPieces = (v: unknown): Piece[] => {
     return p;
   });
 };
-export const tidyOutfits = (v: unknown): Outfit[] => list(v).map(o => ({ id: o.id, name: String(o.name ?? 'Outfit'), pieces: strings(o.pieces), wears: strings(o.wears).sort().reverse(), created: String(o.created ?? '') }));
+const look = (v: unknown): Pick<Outfit, 'look'> => { const l = v as Outfit['look'], img = typeof l?.img === 'string' && l.img.startsWith('/_blob/') ? { img: l.img } : {}; return l && ['requested', 'failed', ...('img' in img ? ['ready'] : [])].includes(l.paint) ? { look: { ...img, paint: l.paint } } : {}; };
+export const tidyOutfits = (v: unknown): Outfit[] => list(v).map(o => ({ id: o.id, name: String(o.name ?? 'Outfit'), pieces: strings(o.pieces), wears: strings(o.wears).sort().reverse(), created: String(o.created ?? ''), ...look(o.look) }));
 export const tidyWishes = (v: unknown): Wish[] => list(v).map(w => ({ ...w, name: String(w.name || 'Unnamed'), cat: cat(w.cat), img: typeof w.img === 'string' ? w.img : artFor(String(w.name), cat(w.cat)) }));
 export const tidyPrefs = (v: unknown): Prefs => {
   const o = v as Partial<Prefs>, nums = (r: unknown) => Object.fromEntries(Object.entries(r ?? {}).filter(([, n]) => Number.isFinite(n))) as Record<string, number>;
