@@ -64,10 +64,16 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 20px;border-bottom:1px solid var(--line);padding-bottom:16px}.head h2{font-size:32px}.head .cap{display:block;margin-top:8px}
 .check{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .status{color:#58713c;font-size:15px}.status:empty{display:none}
-.mix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}.mix figcaption{font-size:15px;line-height:1.35;margin-top:8px}
-.mix figure>*{position:relative;animation:rise .7s var(--d) backwards}.mix figure img,.mix figcaption{animation:appear .7s var(--d) backwards}@keyframes rise{from{top:12px}}@keyframes appear{from{opacity:0}}
+/* one outfit, head to toe; --b is the blank paper to tuck away above and below each painting */
+.today{display:grid;gap:28px;align-items:center}.look{width:100%;max-width:440px;margin-inline:auto;display:grid;gap:10px}.tier{display:flex;justify-content:center;align-items:flex-start}
+.look .art{flex:none;width:var(--w);margin-block:calc(var(--w)*var(--b)*-4/3);pointer-events:none;animation:rise .7s var(--d) backwards}.look .art img{animation:appear .7s var(--d) backwards}
+/* the stock paintings bring opaque paper, so trim the part that is tucked under a neighbor */
+.look .art img:not([src^="data:"],[src^="/_blob/"]){clip-path:inset(calc(var(--b)*100%) 0)}
+.tier .side{flex:none;width:25%;align-self:center;display:grid}.beside{display:grid;gap:24px;align-content:center}
+.looklist{list-style:none;margin:0;padding:0}.looklist li{display:grid;gap:2px;padding-block:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.looklist small{font-size:15px;color:var(--ink-soft)}dialog .today{margin-top:20px}
+@keyframes rise{from{top:12px}}@keyframes appear{from{opacity:0}}
 .style{display:grid;gap:28px}.summary{font-size:22px;line-height:1.4;max-width:30ch}.style dl{display:grid}.style dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;padding-block:12px;border-bottom:1px solid var(--line)}.style dt{padding-top:3px}
-.outfits{display:grid;gap:56px 48px}.outfits article{display:grid;gap:4px;align-content:start}.strip{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-bottom:8px}
+.outfits{display:grid;gap:56px 48px}.outfits article{display:grid;gap:4px;align-content:start}.strip{width:100%;padding:0;border:0;background:none;color:inherit;cursor:pointer;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-bottom:8px}
 input.title:not([type=checkbox]){font-size:22px;border-color:transparent;padding:4px 0;transition:border-color .2s}input.title:hover,input.title:focus{border-color:var(--ink)!important}
 .gaps{display:grid;gap:28px}.gaps article{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;border-top:1px solid var(--line);padding-top:24px}.gaps article:first-child{border:0;padding:0}.gaps article>div:last-child{display:grid;gap:8px;align-content:start}.gaps h3{font-size:22px}
 .why{font-size:15px;color:var(--ink-soft);max-width:44ch}.count{font-size:15px}.note{font-size:15px;color:var(--ink-soft)}
@@ -118,7 +124,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-size:15px;font-weight:600;paddi
 @media(min-width:700px){
 .figures{grid-template-columns:repeat(4,minmax(0,1fr))}.duo,.review,.letgo{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px}.streaks li{grid-template-columns:44px minmax(0,1fr) auto 130px}.dots{grid-row:1;grid-column:3}
 .page{padding:40px}.stats{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr);padding:32px 36px}.loved{grid-column:auto;border-top:0;border-left:1px solid rgba(241,237,226,.25);padding:0 0 0 28px}
-.mix{grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}.outfits{grid-template-columns:repeat(2,minmax(0,1fr))}.style{grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
+.today{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px}.outfits{grid-template-columns:repeat(2,minmax(0,1fr))}.style{grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
 dialog{padding:32px}.specs{grid-template-columns:repeat(3,minmax(0,1fr))}.picks{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:72px 40px;padding-bottom:64px}

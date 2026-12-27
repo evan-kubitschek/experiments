@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { iso, plural, shortDate, src, withWear } from './lib';
+import { Look, LookList } from './Look';
 import { CloseButton, Modal } from './Modal';
 import { canSuggest, describeStyle, keyOf, suggest } from './stylist';
 import { OCCASIONS, type Occasion, type Outfit, type Piece, type Plan, type Prefs, type Weather } from './types';
@@ -13,8 +14,9 @@ interface Props {
   plan: Plan; setPlan: Dispatch<SetStateAction<Plan>>; weather: Weather; setWeather: Dispatch<SetStateAction<Weather>>; teach: (ids: string[], w: number) => void; wearPieces: (ids: string[]) => void; saveOutfit: (ids: string[], name?: string, worn?: boolean) => void;
 }
 export function Outfits({ pieces, outfits, prefs, mix, skipped, setMix, setOutfits, teach, wearPieces, saveOutfit, plan, setPlan, weather, setWeather }: Props) {
-  const [building, setBuilding] = useState(false), by = useMemo(() => new Map(pieces.map(p => [p.id, p])), [pieces]), able = canSuggest(pieces);
+  const [building, setBuilding] = useState(false), [open, setOpen] = useState<string | null>(null), by = useMemo(() => new Map(pieces.map(p => [p.id, p])), [pieces]), able = canSuggest(pieces);
   const saved = outfits.map(o => ({ ...o, pieces: o.pieces.filter(id => by.has(id)) })).filter(o => o.pieces.length);
+  const shown = saved.find(o => o.id === open);
   const day = dayOf(weather), fresh = (o: { layer: boolean; rediscover: boolean; occasion: Occasion | '' }, also: string[] = []) => setMix({ ...o, ids: suggest(pieces, prefs, { ...o, day, avoid: new Set([...saved.map(s => keyOf(s.pieces)), ...skipped, ...also]) }), at: Date.now(), done: '' });
   const opts = { layer: mix?.layer ?? true, rediscover: mix?.rediscover ?? false, occasion: mix?.occasion ?? ('' as const) }, stale = !mix || (mix.ids ?? []).some(id => !by.has(id));
   useEffect(() => { if (able && stale) fresh(opts); });
@@ -30,19 +32,20 @@ export function Outfits({ pieces, outfits, prefs, mix, skipped, setMix, setOutfi
       <div className="head"><h2>Today’s suggestion</h2><div className="row"><label className="check"><input type="checkbox" checked={opts.layer} onChange={e => fresh({ ...opts, layer: e.target.checked })} />Add a layer</label><label className="check"><input type="checkbox" checked={opts.rediscover} onChange={e => fresh({ ...opts, rediscover: e.target.checked })} />Rediscover resting pieces</label><label className="sort"><span className="cap">Occasion</span><select value={opts.occasion} onChange={e => fresh({ ...opts, occasion: e.target.value as Occasion | '' })}><option value="">Any</option>{OCCASIONS.map(o => <option key={o}>{o}</option>)}</select></label></div></div>
       <WeatherStrip w={weather} set={setWeather} />
       {!able ? <p className="empty">Add at least a top, a bottom and shoes</p> : !ids ? <p className="empty">You’ve seen every new mix for now</p> : <>
-        <div className="mix" key={mix!.at}>{ids.map((id, i) => <figure key={id} style={{ '--d': `${i * 70}ms` } as CSSProperties}><div className="art still"><img src={src(by.get(id)!.img)} alt="" width="768" height="1024" /></div><figcaption>{by.get(id)!.name}</figcaption></figure>)}</div>
-        <div className="row"><button className="solid" disabled={done === 'worn'} onClick={wear}>Wear this today</button><button className="outline" disabled={!!done} onClick={save}>Save outfit</button><button className="link" disabled={!!done} onClick={skip}>Not for me</button><button className="link" onClick={() => fresh(opts, [keyOf(ids)])}>Another</button></div></>}
+        <div className="today" key={mix!.at}><Look pieces={ids.map(id => by.get(id)!)} /><div className="beside"><LookList pieces={ids.map(id => by.get(id)!)} />
+        <div className="row"><button className="solid" disabled={done === 'worn'} onClick={wear}>Wear this today</button><button className="outline" disabled={!!done} onClick={save}>Save outfit</button><button className="link" disabled={!!done} onClick={skip}>Not for me</button><button className="link" onClick={() => fresh(opts, [keyOf(ids)])}>Another</button></div></div></div></>}
       <p className="status" role="status">{done === 'worn' ? 'Saved and logged for today' : done === 'saved' ? 'Saved to your outfits' : ''}</p>
     </section>
     <Week {...{ pieces, prefs, plan, setPlan, weather, able }} avoid={[...saved.map(s => keyOf(s.pieces)), ...skipped]} wear={l => { wearPieces(l); teach(l, 4); }} />
     <section><div className="head"><h2>Your style</h2></div><div className="style"><p className="summary">{style.summary}</p><dl>{style.facts.map(([k, v]) => <div key={k}><dt className="cap">{k}</dt><dd>{v}</dd></div>)}</dl></div></section>
     <section><div className="head"><h2>Saved outfits</h2><button className="outline" onClick={() => setBuilding(true)}>Build an outfit</button></div>
       {saved.length ? <div className="outfits">{saved.map(o => { const worn = o.wears[0] === iso(); return <article key={o.id}>
-        <div className="strip" style={{ '--n': Math.min(6, Math.max(3, o.pieces.length)) } as CSSProperties}>{o.pieces.map(id => <div key={id} className="art still"><img src={src(by.get(id)!.img)} alt={by.get(id)!.name} width="768" height="1024" loading="lazy" /></div>)}</div>
+        <button className="strip" aria-label={`See ${o.name} head to toe`} onClick={() => setOpen(o.id)} style={{ '--n': Math.min(6, Math.max(3, o.pieces.length)) } as CSSProperties}>{o.pieces.map(id => <span key={id} className="art still"><img src={src(by.get(id)!.img)} alt={by.get(id)!.name} width="768" height="1024" loading="lazy" /></span>)}</button>
         <input className="title" aria-label="Outfit name" maxLength={60} value={o.name} onChange={e => setOutfits(l => l.map(x => (x.id === o.id ? { ...x, name: e.target.value } : x)))} onBlur={e => { if (!e.target.value.trim()) setOutfits(l => l.map(x => (x.id === o.id ? { ...x, name: 'Untitled' } : x))); }} />
         <p className="soft">{o.wears.length ? `Worn ${plural(o.wears.length, 'time')} · last ${shortDate(o.wears[0])}` : 'Not worn yet'}</p>
         <div className="row"><button className="link" disabled={worn} onClick={() => { setOutfits(l => l.map(x => (x.id === o.id ? { ...x, wears: withWear(x.wears, iso()) } : x))); wearPieces(o.pieces); teach(o.pieces, 3); }}>{worn ? 'Worn today' : 'Wear today'}</button><button className="link danger" onClick={() => setOutfits(l => l.filter(x => x.id !== o.id))}>Delete</button></div>
       </article>; })}</div> : <p className="empty">No outfits saved yet</p>}</section>
+    <Modal open={!!shown} onClose={() => setOpen(null)} label={shown?.name ?? 'Outfit'}>{shown && <><div className="top"><h2>{shown.name}</h2><CloseButton onClick={() => setOpen(null)} /></div><div className="today"><Look pieces={shown.pieces.map(id => by.get(id)!)} /><div className="beside"><LookList pieces={shown.pieces.map(id => by.get(id)!)} /></div></div></>}</Modal>
     <Modal open={building} onClose={() => setBuilding(false)} label="Build an outfit" className="build">{building && <Builder pieces={pieces} onClose={() => setBuilding(false)} onSave={(name, l) => { saveOutfit(l, name); teach(l, 2.5); setBuilding(false); }} />}</Modal>
   </div>;
 }
