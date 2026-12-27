@@ -92,3 +92,10 @@ describe('trouble', () => {
   });
   it('works from this browser when there is no database', async () => { const s = new Store(); s.use = async () => null; const a = device(s).start(); await wait(20); expect(a.status).toBe('local'); });
 });
+it('leaves fields from a newer version alone, even when editing the same piece', async () => {
+  const store = new Store(), c = fresh(); c.pieces = [hat(A), ...c.pieces]; const docs = toDocs(c);
+  for (const [p, v] of Object.entries(docs)) store.docs.set(p, p === `pieces/${A}` ? { ...v, later: { img: '/_blob/x' } } : v);
+  const d = device(store); live.push(d); d.start(); await wait(); expect(store.docs.get(`pieces/${A}`)).toHaveProperty('later.img', '/_blob/x');
+  d.edit(x => ({ pieces: x.pieces.map(p => (p.id === A ? { ...p, name: 'Cap' } : p)) })); await wait(200);
+  expect(store.docs.get(`pieces/${A}`)).toMatchObject({ name: 'Cap', later: { img: '/_blob/x' } }); expect(d.status).toBe('synced');
+});

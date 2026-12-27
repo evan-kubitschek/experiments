@@ -70,6 +70,13 @@ export function mergeDocs(base: Docs | null, mine: Docs, theirs: Docs): Docs {
   return out;
 }
 
+/** Fields in the cloud that this version doesn't know stay there. A page left open on an older version must not erase what a newer one added. */
+export function keepUnknown(merged: Docs, cloud: Docs): Docs {
+  const known = toDocs(fromDocs(cloud)), out = { ...merged };
+  for (const p of Object.keys(cloud)) if (merged[p] && known[p]) { const extra = Object.entries(cloud[p]).filter(([k]) => !(k in known[p]) && !(k in merged[p])); if (extra.length) out[p] = { ...merged[p], ...Object.fromEntries(extra) }; }
+  return out;
+}
+
 const toBlob = (url: string) => { const [head, body] = url.split(','), raw = atob(body); return new Blob([Uint8Array.from(raw, c => c.charCodeAt(0))], { type: head.slice(5).split(';')[0] }); };
 const blobs = (d: unknown) => [...canon(d ?? null).matchAll(/"\/_blob\/([\w-]+)"/g)].map(m => m[1]);
 const dataUrl = (d?: Doc) => [d?.img, (d?.photo as Doc | undefined)?.orig, (d?.photo as Doc | undefined)?.cut].find(x => typeof x === 'string' && x.startsWith('data:')) as string | undefined;
@@ -99,8 +106,8 @@ export function startSync(h: Host) {
     if (!db || ready.size < KINDS.length) return false;
     const mine = toDocs(h.get()), empty = !Object.keys(cloud).length;
     if (empty && !edited(mine)) { say('synced'); return false; }        // never save the sample closet by itself
-    const next = fromDocs(empty ? mine : mergeDocs(base, mine, cloud)), merged = toDocs(next);
-    if (!same(merged, mine)) h.apply(next);
+    const next = fromDocs(empty ? mine : mergeDocs(base, mine, cloud)), plain = toDocs(next), merged = keepUnknown(plain, cloud);
+    if (!same(plain, mine)) h.apply(next);
     base = { ...cloud }; h.saveBase(base);
     const todo = [...new Set([...Object.keys(merged), ...Object.keys(cloud)])].filter(p => !same(merged[p], cloud[p]) && refused.get(p) !== canon(merged[p]))
       .sort((a, b) => KINDS.findIndex(k => a.startsWith(k)) - KINDS.findIndex(k => b.startsWith(k)));
